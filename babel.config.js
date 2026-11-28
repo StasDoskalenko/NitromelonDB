@@ -19,7 +19,7 @@ const plugins = [
     },
   ],
   ['@babel/plugin-proposal-decorators', { legacy: true }],
-  ['@babel/plugin-proposal-class-properties', { loose: true }],
+  ['@babel/plugin-transform-class-properties', { loose: true }],
   [
     '@babel/plugin-transform-classes',
     {
@@ -28,20 +28,20 @@ const plugins = [
   ],
   '@babel/plugin-syntax-dynamic-import',
   '@babel/plugin-transform-block-scoping',
-  '@babel/plugin-proposal-json-strings',
-  '@babel/plugin-proposal-unicode-property-regex',
+  '@babel/plugin-transform-json-strings',
+  '@babel/plugin-transform-unicode-property-regex',
   // See http://incaseofstairs.com/six-speed/ for speed comparison between native and transpiled ES6
-  '@babel/plugin-proposal-optional-chaining',
-  ['@babel/plugin-proposal-private-methods', { loose: true }],
+  '@babel/plugin-transform-optional-chaining',
+  ['@babel/plugin-transform-private-methods', { loose: true }],
   '@babel/plugin-transform-template-literals',
   '@babel/plugin-transform-literals',
   '@babel/plugin-transform-function-name',
   '@babel/plugin-transform-arrow-functions',
-  '@babel/plugin-proposal-nullish-coalescing-operator',
+  '@babel/plugin-transform-nullish-coalescing-operator',
   '@babel/plugin-transform-shorthand-properties',
   '@babel/plugin-transform-spread',
   [
-    '@babel/plugin-proposal-object-rest-spread',
+    '@babel/plugin-transform-object-rest-spread',
     {
       // use fast Object.assign
       loose: true,
