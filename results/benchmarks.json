@@ -7592,5 +7592,26 @@
       "ram": 179,
       "fps": 55.5
     }
+  },
+  {
+    "sha": "a8c4f6ff85e2cb8256e61f9705aa54127d415fed",
+    "date": "2026-12-01T19:03:26.817Z",
+    "prNumber": 278,
+    "subject": "fix(deps): Active Support 8.0.5.2 for CocoaPods (GHSA-8474-xrp6-wh69) (#278)",
+    "android": {
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 20.3,
+      "ram": 189,
+      "fps": 55.1
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 19.9,
+      "ram": 187,
+      "fps": 55.5
+    }
   }
 ]
