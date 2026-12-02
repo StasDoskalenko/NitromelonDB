@@ -7613,5 +7613,26 @@
       "ram": 187,
       "fps": 55.5
     }
+  },
+  {
+    "sha": "d5764ef20e71d5add5c5c507a87b6f586ff8ba9c",
+    "date": "2026-12-02T01:13:24.764Z",
+    "prNumber": 279,
+    "subject": "build(deps): bump the npm_and_yarn group across 6 directories with 3 updates (#279)",
+    "android": {
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 19.7,
+      "ram": 179,
+      "fps": 54.9
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 19.9,
+      "ram": 179,
+      "fps": 55.1
+    }
   }
 ]
