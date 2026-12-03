@@ -1,6 +1,10 @@
 # Plan: expand end-to-end / on-device test coverage
 
-Status: **Phases 0–2 mostly done. Phases 3–4 partial (adapter-level, not `Database`). Phase 5 L3 flows written, not CI-proven. Remaining: observers, true `deleteDatabaseFile` tests, Maestro CI, M11 upgrade.**
+Status (re-audited 2026-12-02 against `master` @ `14758ac5`): **L1/L2 adapter coverage done and
+stable on device. L3 Maestro flows run on every PR (iOS + Android), Windows has WinAppDriver
+equivalents. `deleteDatabaseFile` was removed (#177), so D5 no longer applies. Remaining:
+`Database`/writers/observers on device (Phase 3), D2 WAL check after reset, M11 app-upgrade
+flow.**
 Owner: TBD
 Scope: more migration, batch, concurrency and cleanup coverage running against **real
 native SQLite** on iOS, Android and Windows — not just Jest with `better-sqlite3`.
@@ -9,52 +13,73 @@ native SQLite** on iOS, Android and Windows — not just Jest with `better-sqlit
 
 ## 0. Implemented vs remaining
 
-Verified against the tree (not against earlier checkboxes).
+Verified against the tree and recent CI runs, not against earlier checkboxes. The previous
+audit (2026-08-21, #81) is superseded. 171 commits landed between the two.
+
+### Where each layer runs today
+
+| Layer                                              | Runs in                                                                                                                                                                                          | Trigger  |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| L1 `commonTests.js`                                | Jest (`better-sqlite3`, in memory), Jest (LokiJS), Cavy on iOS (`native/iosTest`), Cavy on Android (`native/androidTest`), Chromium (wa-sqlite, `examples/NotesApp/web-tests/wa-sqlite.spec.ts`) | every PR |
+| L2 `sqliteTests/`                                  | Jest (`better-sqlite3`, file-backed), Cavy on iOS, Cavy on Android, Chromium (wa-sqlite)                                                                                                         | every PR |
+| L3 Maestro (`examples/NotesApp/maestro/`)          | NotesApp iOS (Maestro), NotesApp Android (Maestro): **every flow in the folder**                                                                                                                 | every PR |
+| L3 WinAppDriver (`examples/NotesApp_windows/e2e/`) | Windows NotesApp                                                                                                                                                                                 | every PR |
+| L3 install-over-install                            | `scripts/ci-notesapp-encryption-upgrade.sh` on iOS, Android, Windows                                                                                                                             | every PR |
+
+Windows no longer runs the Cavy suite in CI. `examples/NotesApp_windows/index.integration.js` is
+an optional local host. Windows coverage is the NotesApp UI flows plus the encryption upgrade.
 
 ### Done
 
-| Item | Where |
-| --- | --- |
-| iOS XCTest wait **600s**, Cavy `waitTime` **30s** | `BridgeTests.swift`, `src/index.integrationTests.native.js` |
-| L2 harness + modules wired into Jest (file) and native `integrationTest.js` | `src/adapters/__tests__/sqliteTests/` |
-| M1, M2, M6 | `commonTests.js` |
-| M3, M4, M5, M7, M8, M9, M10 | `sqliteTests/migrations.js` (M10 is a throwing step + reopen, not a process kill) |
-| B1, B2, B3, B6 | `sqliteTests/batches.js` (10k / 5×2k) |
-| B4, B5, B7, B8 | `commonTests.js` (B4 is mixed across 3 tables but **not** large; B7 is 100 rows, not thousands) |
-| C1, C2, C4, C5, C6, C7 | `sqliteTests/concurrency.js` — **adapter `batch`/`find`**, not `Database.write` |
-| D1, D7 | `sqliteTests/cleanup.js` — file-backed `unsafeResetDatabase` |
-| D3 (adapter LocalStorage) | `sqliteTests/databaseLevel.js` via `setLocal`/`getLocal`, not `Database.localStorage` |
-| D6 | same file — destroy + `testClone`, ID stays gone |
-| `deleteDatabaseFile` + WAL/SHM unlink | **Android and Windows** native code |
-| NotesApp schema v3 (`pinned` + used `sort_order`), `Q.take` pagination, `testID`s, Expo dev menu off | `examples/NotesApp/` |
-| Maestro YAML: cold-start, add-pin-delete, kill-and-relaunch, C8, P1, P2 | `examples/NotesApp/maestro/` |
+| Item                                                                                                                                                                                    | Where                                                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iOS XCTest wait **600s**, Android **5 min**, Cavy `waitTime` **30s**                                                                                                                    | `BridgeTests.swift`, `BridgeTest.kt`, `src/index.integrationTests.native.js`                                                                                    |
+| L2 harness + modules wired into Jest and the native/web `integrationTest.js`                                                                                                            | `src/adapters/__tests__/sqliteTests/`                                                                                                                           |
+| M1, M2, M6                                                                                                                                                                              | `commonTests.js`                                                                                                                                                |
+| M3, M4, M5, M7, M8, M9, M10                                                                                                                                                             | `sqliteTests/migrations.js` (M10 is a throwing step + reopen, not a process kill)                                                                               |
+| B1, B2, B3, B6                                                                                                                                                                          | `sqliteTests/batches.js`. B2 since #143: asserts `drop index` is sent only when a batch is at least as big as the table, and that indices still work afterwards |
+| B4, B5, B7, B8                                                                                                                                                                          | `commonTests.js` (B4 small row counts, B7 100 rows)                                                                                                             |
+| Large `destroyMatching`, conditional and unconditional                                                                                                                                  | `sqliteTests/batches.js` (#143 and later)                                                                                                                       |
+| C1, C2, C4, C5, C6, C7 (adapter-level) + non-awaited large batches + two wa-sqlite tabs invalidating caches                                                                             | `sqliteTests/concurrency.js`                                                                                                                                    |
+| C5–C7 flake check                                                                                                                                                                       | Last 30 `master` CI runs (2026-11-21 → 2026-12-03): **Android tests 30/30 passed, iOS tests 24/24 passed** (6 cancelled, 0 failed)                              |
+| D1, D7                                                                                                                                                                                  | `sqliteTests/cleanup.js`, file-backed `unsafeResetDatabase`                                                                                                     |
+| D3 (adapter LocalStorage), D6                                                                                                                                                           | `sqliteTests/databaseLevel.js`                                                                                                                                  |
+| `storeWholeNumbersAsIntegers` incl. interrupted conversion (#218)                                                                                                                       | `sqliteTests/numbers.js`                                                                                                                                        |
+| `tablesWithLocalChanges`                                                                                                                                                                | `sqliteTests/localChanges.js`                                                                                                                                   |
+| NotesApp schema v3 (`pinned` + used `sort_order`), `Q.take` pagination, `testID`s, Expo dev menu off                                                                                    | `examples/NotesApp/`                                                                                                                                            |
+| Maestro flows, all in per-PR CI: cold-start, add-pin-delete, kill-and-relaunch, interaction-burst (C8), pagination-seed (P1), pagination-dynamic (P2), delete-all, nested-writers, sync | `examples/NotesApp/maestro/`, run by `scripts/ci-notesapp-{ios,android}-maestro.sh`                                                                             |
+| iOS Maestro driver deaths retried once with a fresh driver (#240)                                                                                                                       | `scripts/ci-notesapp-ios-maestro.sh`                                                                                                                            |
+| Windows UI equivalents: cold-start, add-pin-delete, kill-and-relaunch, interaction-burst, pagination-seed, pagination-dynamic                                                           | `examples/NotesApp_windows/e2e/`                                                                                                                                |
+| On-device sync round trip against the reference server                                                                                                                                  | `maestro/sync.yaml`; web: two wa-sqlite devices syncing (`web-tests/sync.spec.ts`, #237)                                                                        |
+| Install-over-install harness (build A → flow → pull DB off the device → build B over it)                                                                                                | `scripts/ci-notesapp-encryption-upgrade.sh` (plain ↔ encryption builds)                                                                                         |
+| Phase 0 wall times                                                                                                                                                                      | §6 (measured from CI, 2026-11-28 → 2026-11-30)                                                                                                                  |
 
-### Partial / weaker than the inventory
+### Partial
 
-| Item | Reality |
-| --- | --- |
-| L2 on device is file-backed | Each case calls `createFileAdapter()` itself. The **outer** `integrationTest.js` adapter is still `mode=memory`. Harmless leftover, not the file under test. |
-| C1–C3 “`Database` / writers / observers” | **No `new Database()`** in sqliteTests. `databaseLevel.js` is adapter LocalStorage + ID cache only. |
-| C3 (`experimentalSubscribeWithColumns` while writes land) | **Not written.** |
-| D2 (WAL/SHM after reset) | Reopen-and-write only. `assertSidecars()` exists but is **never called**. On device it is a no-op. |
-| D4 (`ErrorAdapter`, subscriber warning) | Another adapter `unsafeResetDatabase`. Does not construct `Database` or hit those paths. |
-| D5 (`deleteDatabaseFile`) | Test **skips Android/Windows** (stale comment: still “unimplemented”) and on iOS/node it calls **`unsafeResetDatabase`**, not `deleteDatabaseFile`. |
-| Device cleanup | `cleanupDb()` / `assertDbExists()` only work on **node**. Device branch is empty. |
-| iOS `deleteDatabaseFile` | Deletes the **main file only**. Android/Windows also unlink `-wal`/`-shm`. |
-| Phase 0 “record wall times” | Timeouts were raised. **No numbers** are written down. |
-| L3 Maestro | Flows exist and match current pagination. **Not** in GitHub Actions. **Not** recorded as passing on a simulator in this plan. |
+| Item                                          | Reality                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Database` / writers on device                | No `new Database()` in `sqliteTests/`. The only on-device `Database.write` coverage is L3: NotesApp itself, and `maestro/nested-writers.yaml` (in-app checks in `src/nestedWriterChecks.ts`: nested writers throw instead of deadlocking, independent / fire-and-forget / observer-triggered writers still queue). No assertion on `Promise.all` of writers, reader/writer ordering, or a throwing writer releasing the queue |
+| D2 (WAL/SHM after reset)                      | Reopen-and-write only. `assertSidecars()` is never called and is node-only. See D3 below for how to check it on device                                                                                                                                                                                                                                                                                                        |
+| D4 (`Database.unsafeResetDatabase` on native) | Only the adapter reset is tested on device. `ErrorAdapter` swap, pending-work abort, cache clear, `resetObservablesCache` and seed reapply are tested only against Jest adapters                                                                                                                                                                                                                                              |
+| Device cleanup                                | `cleanupDb()` / `assertDbExists()` / `assertSidecars()` are no-ops on device. CI simulators/emulators start fresh, so files from L2 cases only accumulate on developer devices                                                                                                                                                                                                                                                |
+| M10                                           | Throwing migration step + reopen. No process kill mid-migration                                                                                                                                                                                                                                                                                                                                                               |
 
 ### Not done
 
-| Item | Notes |
-| --- | --- |
-| M11 | No v1 NotesApp artifact, no install-over-install Maestro flow |
-| L3 CI workflow | No Maestro job under `.github/workflows/` |
-| Native file-exists / sidecar hook (**D3**) | Still open |
-| `Database.write` + observers on-device (original C1–C3 / D4 intent) | Still open |
-| D1/D2 timeout **strategy** (per-case vs one global) | Global 600s only |
-| Drop Jest `bail: true` (**D2**) | Still `true` in `jest.config.js` |
-| Confirm C5–C7 flake-free on two CI runs | Not recorded |
+| Item                      | Notes                                                                                                                         |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| C3                        | `experimentalSubscribeWithColumns` (and `experimentalSubscribe` / `…ToCount`) while concurrent writes land, on real SQLite    |
+| M11                       | No schema-v1 NotesApp build, no install-over-install schema flow. The encryption upgrade script has the mechanism; see **D4** |
+| D2 drop Jest `bail: true` | Still `true` in `jest.config.js` (**D2**)                                                                                     |
+| Core/extended sharding    | Not needed yet; see §6                                                                                                        |
+
+### No longer applies
+
+| Item                                              | Why                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D5 `deleteDatabaseFile` removes db + sidecars     | #177 removed `deleteDatabaseFile` on every platform: it had no callers, and the three implementations disagreed. `unsafeResetDatabase` resets in place on the open connection (`native/shared/Database.cpp`) because deleting the file under other connections is the bug #172 fixed in the Node adapter. The cleanup test that was named after it was renamed |
+| iOS sidecar unlink in `deleteDatabaseFile`        | Same                                                                                                                                                                                                                                                                                                                                                           |
+| Native file-exists hook for `cleanupDb` on device | Was planned as part of the `deleteDatabaseFile` work. Without that API, prefer the pragma checks in **D3**                                                                                                                                                                                                                                                     |
 
 ---
 
@@ -66,6 +91,9 @@ leaves the parts of NitromelonDB most likely to break on a real device — file-
 databases, WAL sidecars, multi-hop migrations, large batches, interleaved reads and writes,
 and database teardown — effectively untested outside of mocks.
 
+(That was the state when the plan started. File-backed L2 now covers most of it; §0 has the
+current gaps.)
+
 The goal is to raise on-device coverage in four specific areas the maintainer called out:
 
 1. **Migrations** — multiple sequential migrations, verifying each one actually applied
@@ -75,35 +103,37 @@ The goal is to raise on-device coverage in four specific areas the maintainer ca
 3. **Concurrency** — interleaved reads and writes, `Database.write` queueing under load,
    observers firing correctly while writes land, and two adapters on the same file.
 4. **Database cleanup** — `unsafeResetDatabase` on a file-backed database, `-wal`/`-shm`
-   sidecar handling, `deleteDatabaseFile`, and LocalStorage/observer state after teardown.
+   sidecar handling, and LocalStorage/observer state after teardown.
 
-Non-goals: replacing Jest unit tests, adding a second reference app, sync-server e2e
-(mock-backed sync tests in `src/sync/impl/__tests__/` stay as they are), and performance
-benchmarking (that's `examples/benchmark`).
+Non-goals: replacing Jest unit tests, adding a second reference app, and performance
+benchmarking (that's `examples/benchmark` and `perf-ios.yml`).
 
 ---
 
 ## 2. Where the tests stood **before this work**
 
-Baseline that motivated the plan. Several bullets below are **stale as current truth** — see §0. They are kept so the original gaps stay readable.
+Historical baseline that motivated the plan. Much of it is **no longer true**; §0 is the
+current state. Kept so the original gaps stay readable.
 
 ### 2.1 One spec list, five consumers
 
-`src/adapters/__tests__/commonTests.js` exports an array of `[name, testFn]` pairs. It is
+`src/adapters/__tests__/commonTests.js` exports an array of `[name, testFn]` pairs. It was
 consumed by:
 
-| Consumer | Runner | Engine |
-| --- | --- | --- |
-| `src/adapters/sqlite/test.js` | Jest | `better-sqlite3`, in-memory |
-| `src/adapters/lokijs/test.js` | Jest | LokiJS |
-| `src/adapters/sqlite/integrationTest.js` → `src/__tests__/integrationTests.js` | Cavy | Nitro / native SQLite on iOS |
-| same | Cavy | Nitro / native SQLite on Android |
-| same | Cavy + WinAppDriver | Nitro / native SQLite on Windows |
+| Consumer                                                                       | Runner              | Engine                           |
+| ------------------------------------------------------------------------------ | ------------------- | -------------------------------- |
+| `src/adapters/sqlite/test.js`                                                  | Jest                | `better-sqlite3`, in-memory      |
+| `src/adapters/lokijs/test.js`                                                  | Jest                | LokiJS                           |
+| `src/adapters/sqlite/integrationTest.js` → `src/__tests__/integrationTests.js` | Cavy                | Nitro / native SQLite on iOS     |
+| same                                                                           | Cavy                | Nitro / native SQLite on Android |
+| same                                                                           | Cavy + WinAppDriver | Nitro / native SQLite on Windows |
+
+(Today: Windows dropped out, Chromium/wa-sqlite came in. See §0.)
 
 So **one new case in `commonTests.js` runs in five places at once**. That is excellent
 leverage and the main reason this plan is cheap — but it also means every case must either
 work on LokiJS or be explicitly guarded (`AdapterClass.name === 'LokiJSAdapter'`), and
-every case costs runtime on three device jobs.
+every case costs runtime on every device job.
 
 ### 2.2 How the native suite is driven
 
@@ -114,76 +144,39 @@ every case costs runtime on three device jobs.
   `wait(for:timeout:)` (raised in Phase 0 from 100s).
 - **Android**: host app is `native/androidTest`, driven by an instrumented test
   (`native/androidTest/.../BridgeTest.kt`) with a **5-minute** wait.
-- **Windows**: host app is `examples/NotesApp_windows`, which swaps `index.js` for
-  `index.integration.js` in CI and is driven by `@react-native-windows/automation`
-  (`examples/NotesApp_windows/e2e/integration.test.js`, 180-second `waitUntil`).
+- **Windows** (then): `examples/NotesApp_windows` swapped `index.js` for
+  `index.integration.js` in CI. Today CI drives the NotesApp UI instead.
 - Cavy `waitTime` in `src/index.integrationTests.native.js` is **30s** (raised from 4s).
 
-### 2.3 Almost everything runs in memory
+### 2.3 Almost everything ran in memory
 
 `integrationTest.js` builds every adapter with
 `file:testdb${Math.random()}?mode=memory&cache=shared`, and `SQLiteAdapter._getName`
-defaults to the same shape under `NODE_ENV=test` (`src/adapters/sqlite/index.ts:136`).
-Exactly one case — `can actually save and read from file system` — uses a real file.
+defaults to the same shape under `NODE_ENV=test`. Exactly one case — `can actually save and
+read from file system` — used a real file. (L2 cases now create their own file-backed
+adapter; the outer in-memory adapter in the L2 loop is an unused leftover.)
 
-Consequences: on-device tests never exercise WAL (`pragma journal_mode = WAL` is set only
-for on-disk databases, `native/shared/Database.cpp:31`), never produce `-wal`/`-shm`
-sidecars, and never test a database that survives the adapter that created it.
+Consequences then: on-device tests never exercised WAL (`pragma journal_mode = WAL` is set
+only for on-disk databases, `native/shared/Database.cpp`), never produced `-wal`/`-shm`
+sidecars, and never tested a database that survives the adapter that created it.
 
 ### 2.4 The native suite is adapter-level only
 
 `src/__tests__/integrationTests.js` is `[SQLiteAdapterTest]`. Nothing above the adapter —
-`Database`, `Collection`, `Model`, writers/readers, `Query`, observation — ever runs against
-native SQLite. All of that is Jest-only, and much of it against `jest.fn()` adapter mocks
-(e.g. `src/Model/test.js`, `src/Database/test.js`).
+`Database`, `Collection`, `Model`, writers/readers, `Query`, observation — runs against
+native SQLite in that suite. **Still true**; see Phase 3.
 
-This is why "concurrent writes/reads" has essentially no on-device coverage: the real
-concurrency surface is `Database._workQueue` + writer/reader blocks, which the native suite
-never loads.
+### 2.5–2.7 Migration, batch, concurrency and cleanup coverage before this work
 
-### 2.5 What migration coverage already exists
-
-In `commonTests.js`:
-
-- `migrates database between versions` (line 900) — v3 → v5, two applied migrations plus one
-  out-of-range migration that must **not** run; checks default column values, new table
-  usability, and that migrations don't re-apply after a `testClone`.
-- `can perform empty migrations (regression test)` (1033) — version bump with no steps.
-- `resets database when it's newer than app schema` (1055).
-- `resets database when there are no available migrations` (1078).
-- `errors when migration fails` (1101).
-
-Genuinely missing: three-or-more sequential hops, the `unsafeExecuteSql` migration step,
-indexed-column verification, `migrationEvents` (`onStart`/`onSuccess`/`onError`) firing,
-`user_version` landing exactly, migrating a database with a non-trivial amount of data, and
-any migration at all against a **file-backed** database (so no migration test currently
-survives a real reopen on device).
-
-### 2.6 What batch coverage already exists
-
-`can run mixed batches` (488), `batches are transactional` (521), `can run sync-like flow`
-(540), plus per-operation cases for create / update / markAsDeleted / destroyPermanently /
-`getDeletedRecords` / `destroyDeletedRecords`.
-
-Missing: anything **large**. `src/adapters/sqlite/encodeBatch/test.js:159` unit-tests an
-index-recreation path that only triggers for large batches — that path is never executed
-against real SQLite. Also missing: batches spanning many tables at once, deleting thousands
-of rows, and whether the adapter's cached-ID set is still correct after a batch **rolls
-back** (the transactional test checks row state, not cache state).
-
-### 2.7 What concurrency and cleanup coverage already exists
-
-- Concurrency: only `queues actions correctly` (740), which checks ordering of
-  non-awaited adapter calls. `commonTests.js:869` uses `Promise.all`, but for unrelated
-  table-name work. Nothing tests two adapters against one file, or reads during a long write.
-- Cleanup: `can unsafely reset database` (731) in memory, and the reset inside `can actually
-  save and read from file system` (1180). `Database.unsafeResetDatabase` teardown semantics
-  (`_isBeingReset`, `ErrorAdapter` swap, subscriber detection) are tested only against a mock
-  adapter in `src/Database/test.js:21`.
-- `deleteDatabaseFile` is **unimplemented on Android** (`DatabasePlatformAndroid.cpp:130`,
-  empty body with a TODO) and a **no-op on Windows** (`DatabasePlatformWindows.cpp:56`);
-  only iOS implements it. Nothing anywhere deletes `-wal`/`-shm` sidecars. So "db cleanup"
-  needs a small amount of native work before it can be tested at all — see Phase 4.
+- Migrations: v3 → v5 with an out-of-range step, empty migrations, reset when newer, reset when
+  no migrations, error on failure. Missing: 3+ hops, `unsafeExecuteSql`, indexed columns,
+  `migrationEvents`, data volume, anything file-backed.
+- Batches: mixed, transactional, sync-like flow. Missing: anything large, many tables, ID
+  cache after rollback.
+- Concurrency: only `queues actions correctly`. Nothing with two adapters on one file.
+- Cleanup: in-memory `unsafeResetDatabase` only. `Database.unsafeResetDatabase` teardown
+  tested only against a mock adapter in `src/Database/test.js`. `deleteDatabaseFile` was
+  unimplemented on Android and a no-op on Windows (it was later removed, #177).
 
 ---
 
@@ -191,249 +184,197 @@ back** (the transactional test checks row state, not cache state).
 
 ### 3.1 Three layers, not one
 
-| Layer | Vehicle | What belongs here | Cost |
-| --- | --- | --- | --- |
-| **L1 — adapter, cross-engine** | `commonTests.js` (existing) | Anything LokiJS can also satisfy: migration semantics, batch semantics, ordering. | ~free, runs 5× |
-| **L2 — adapter + `Database`, SQLite-only** | **new** spec modules under `src/adapters/__tests__/` | File-backed databases, WAL/sidecars, large batches, writer/reader concurrency, reset/teardown, `Database`-level scenarios. | runs in Jest (node) + 3 device jobs |
-| **L3 — app, black-box** | **new** Maestro flows against `examples/NotesApp` | Only what an in-process test cannot reach: cold start, real app-Documents database, kill-and-relaunch persistence, a genuine v1→v2 app upgrade. | expensive; own workflow, not per-PR |
+| Layer                                      | Vehicle                                                                                  | What belongs here                                                                                                                         | Cost                            |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| **L1 — adapter, cross-engine**             | `commonTests.js`                                                                         | Anything LokiJS can also satisfy: migration semantics, batch semantics, ordering.                                                         | ~free, runs in every consumer   |
+| **L2 — adapter + `Database`, SQLite-only** | spec modules under `src/adapters/__tests__/sqliteTests/`                                 | File-backed databases, WAL, large batches, writer/reader concurrency, reset/teardown, `Database`-level scenarios.                         | Jest + iOS + Android + Chromium |
+| **L3 — app, black-box**                    | Maestro flows against `examples/NotesApp`, WinAppDriver tests against `NotesApp_windows` | Only what an in-process test cannot reach: cold start, real app-Documents database, kill-and-relaunch persistence, a genuine app upgrade. | per-PR today (see §6)           |
 
-The reason L2 is a new module rather than more `commonTests.js` cases: most of what's wanted
-here is inexpressible or meaningless on LokiJS (files, WAL, transactions, native
-concurrency), and stuffing it into `commonTests.js` would mean a growing thicket of
-`if (AdapterClass.name === 'LokiJSAdapter') return` guards.
+L2 is a separate module rather than more `commonTests.js` cases because most of it is
+inexpressible or meaningless on LokiJS (files, WAL, transactions, native concurrency).
 
-### 3.2 L2 file layout (and why it matters)
+### 3.2 L2 file layout
 
 ```
 src/adapters/__tests__/
-  commonTests.js            (existing, unchanged shape)
+  commonTests.js
   sqliteTests/
     index.js                aggregates and exports [name, fn][] like commonTests
+    helpers.js              file-db naming, reopen, (node-only) file assertions
     migrations.js
     batches.js
     concurrency.js
     cleanup.js
-    databaseLevel.js        Database/writer/observer scenarios
-    helpers.js              file-db naming, temp dir, reopen, sidecar assertions
+    databaseLevel.js        today: adapter LocalStorage + ID cache. Phase 3: real Database
+    localChanges.js
+    numbers.js
+    destroyAll.benchmark.js not in index.js; run on demand
 ```
 
-Placing these under a `__tests__/` directory is deliberate, not cosmetic:
+Placing these under `__tests__/` keeps them out of the published package
+(`scripts/source-files.mjs`), out of the "implementation files must be TypeScript" lint rule,
+and out of Jest's `testMatch` (they're consumed by `src/adapters/sqlite/test.js` and
+`src/adapters/sqlite/integrationTest.js`, not run alone).
 
-- `scripts/source-files.mjs` excludes `/__tests__/` from the published package, so none of
-  this ships to npm.
-- `.eslintrc.js` excludes `**/__tests__/**` from the "implementation files under `src/` must
-  be TypeScript" rule, so `.js` spec files are allowed without touching lint config.
-- Jest's `testMatch` (`**/__tests__/**/?(spec|test).js`) will **not** pick these up directly,
-  which is what we want — they're consumed by `src/adapters/sqlite/test.js`, not run alone.
+### 3.3 Real-file harness
 
-Consumers to update:
+- `fileDbName(platform)` — `.tmp/<name>.db` on node, a bare `<name>.db` on device (resolved by
+  `platform::resolveDatabasePath` into Documents / LocalFolder).
+- `createFileAdapter` / `openFileAdapter` / `reopen` (`testClone`): re-run `initialize()` and
+  the migration path against a real file. Not a process restart (that's L3).
+- `cleanupDb`, `assertDbExists`, `assertSidecars`: node-only (`fs`). On device there is no file
+  API in the bundle, and `deleteDatabaseFile` is gone. See **D3**.
 
-- `src/adapters/sqlite/test.js` — append `sqliteTests()` to the `commonTests()` loop (Node).
-- `src/adapters/sqlite/integrationTest.js` — same, for the native suite.
-- `src/adapters/lokijs/test.js` — untouched.
-
-### 3.3 A real-file harness for L2
-
-Nearly every gap in §2 traces back to in-memory databases. L2 needs a small harness:
-
-- `fileDbName(platform)` — `.tmp/<name>.db` on node, a bare `<name>.db` on device (resolved
-  by `platform::resolveDatabasePath` into Documents / LocalFolder).
-- `reopen(adapter, options)` — a thin wrapper over `testClone`, which already constructs a
-  fresh `SQLiteAdapter` on the same `dbName` and awaits `_initPromise`
-  (`src/adapters/sqlite/index.ts:120`). This is our "restart" primitive; it is *not* a
-  process restart (that's L3), but it does re-run `initialize()` and the migration path
-  against a real file.
-- `cleanupDb(dbName)` — deletes the database and its `-wal`/`-shm` sidecars after each case,
-  so device storage doesn't accumulate. Needs a native path (Phase 4).
-- Sidecar assertions — presence/absence of `<db>-wal` and `<db>-shm`. On node this is `fs`;
-  on device it needs a tiny file-existence hook. **Decision D3** covers whether to add one
-  or infer sidecar behavior indirectly.
-
-Each L2 case must use a unique database name and clean up after itself; the suite runs
-repeatedly on the same simulator/emulator.
+Each L2 case uses a unique database name.
 
 ### 3.4 Concurrency: what is actually testable
 
-Worth being precise, because "concurrent" means two different things here:
-
 - **Nitro calls are synchronous on the JS thread** (`src/nitro/Nitromelon.nitro.ts`). Two JS
-  callers cannot be inside the adapter at the same time. So "concurrency" at the JS level
-  means **interleaving and ordering**: non-awaited calls, `Promise.all` over writers, reads
-  issued while a writer block is mid-flight, observers emitting between batches.
-- **True parallelism** requires two connections to the same file — two `SQLiteAdapter`
-  instances (already possible, see `commonTests.js:1169`) or a second process (L3). This is
-  where `SQLITE_BUSY` and WAL behavior become observable, and where
-  `begin exclusive transaction` (`native/shared/Database-sqlite.cpp:328`) and the
-  `usesExclusiveLocking` option (`src/adapters/sqlite/type.ts:31`) matter.
-
-Both are worth covering, but they're different tests with different assertions, and the
-second is the one that can plausibly flake. Multi-connection cases should assert *no
-corruption and no lost writes*, not specific interleavings.
+  callers cannot be inside the adapter at the same time. JS-level "concurrency" means
+  **interleaving and ordering**: non-awaited calls, `Promise.all` over writers, reads issued
+  while a writer block is mid-flight, observers emitting between batches. At the `Database`
+  level that is `Database._workQueue`, which L2 does not yet exercise on device.
+- **True parallelism** requires two connections to the same file (two `SQLiteAdapter`
+  instances, done in C5–C7) or a second process (L3). Multi-connection cases assert _no
+  corruption and no lost writes_, not specific interleavings.
 
 ### 3.5 Reusing the Notes apps
 
-The maintainer's instinct is half already true:
-
-- **Windows already reuses `NotesApp_windows`** as the Cavy host (`index.integration.js`).
-- **iOS and Android do not** — they use the dedicated `native/iosTest` / `native/androidTest`
-  harness apps, which exist precisely so the suite can be driven by XCTest / instrumented
-  tests and report natively through `BridgeTestReporter`.
-
-**Recommendation: do not move the L1/L2 suite into `NotesApp`.** The harness apps already
-work, are wired into CI, and give native pass/fail reporting; porting to Expo would mean
-re-solving reporting for no coverage gain.
-
-**But do add `NotesApp` as the L3 host**, because there are three things no in-process test
-can reach:
-
-1. **Cold start** — `SQLiteAdapter` constructed at module scope with a real
-   Documents-directory database, on a fresh install.
-2. **Kill and relaunch** — data still there, `user_version` unchanged, no re-migration.
-3. **A genuine app upgrade** — install a build pinned to schema v1, add notes, install the v2
-   build over it, assert the `pinned` column migration ran and the notes survived. This is
-   the single most user-visible failure mode NitromelonDB has, and nothing tests it today.
-
-`NotesApp` is the L3 host: schema **v3** (v1→v2 `pinned`, v2→v3 `sort_order`), create / pin /
-delete, `Q.take` pagination (Load more widens the window; it must **not** insert rows),
-`testID`s, and the Expo dev menu disabled on launch so Maestro can tap the UI.
-
-Maestro is the driver (YAML flows, Expo dev builds, iOS simulator and Android emulator).
-Run from `examples/NotesApp` only (`maestro test maestro/`). Detox is the unused
-alternative (**D5**).
+- The L1/L2 suite stays in the dedicated `native/iosTest` / `native/androidTest` hosts, which
+  give native pass/fail reporting through XCTest / instrumented tests.
+- `NotesApp` is the L3 host on iOS/Android (Maestro), `NotesApp_windows` on Windows
+  (WinAppDriver). Schema **v3** (v1→v2 `pinned`, v2→v3 `sort_order`), create / pin / delete,
+  `Q.take` pagination, `testID`s, Expo dev menu disabled on launch.
 
 ---
 
 ## 4. Test inventory
 
-The concrete cases. Status is **Done / Partial / Not done** as of the tree in §0.
-
-`L1` = `commonTests.js`, `L2` = `sqliteTests/`, `L3` = Maestro against `NotesApp`.
+Status as of the audit in §0. `L1` = `commonTests.js`, `L2` = `sqliteTests/`, `L3` = NotesApp
+UI flows.
 
 ### 4.1 Migrations
 
-| # | Case | Layer | Status |
-| --- | --- | --- | --- |
-| M1 | Three sequential hops v1→v2→v3→v4 in one launch | L1 | **Done** |
-| M2 | Same, one version per `reopen`/`testClone` | L1 | **Done** |
-| M3 | File-backed migration, reopen twice, data preserved | L2 | **Done** |
-| M4 | `unsafeExecuteSql` step in a real migration | L2 | **Done** |
-| M5 | `addColumns` + `isIndexed: true`, index in `sqlite_master` | L2 | **Done** |
-| M6 | `createTable` then write/query then reopen | L1 | **Done** (also duplicated in L2 migrations.js) |
-| M7 | `migrationEvents.onStart` / `onSuccess` | L2 | **Done** |
-| M8 | `migrationEvents.onError` when a step fails | L2 | **Done** |
-| M9 | ~10k rows preserved across migration | L2 | **Done** (one table, not two) |
-| M10 | Interrupted migration not half-applied | L2 | **Partial** — throwing step + reopen, not a process kill |
-| M11 | App upgrade v1 build → current on device | L3 | **Not done** |
-
-M10 is the highest-value case here and may fail on first write — `setUpWithMigrations`
-transactionality across steps is exactly the kind of thing that's assumed rather than
-verified. If it does fail, that's a bug found, not a test to weaken.
+| #   | Case                                                       | Layer | Status                                                                                 |
+| --- | ---------------------------------------------------------- | ----- | -------------------------------------------------------------------------------------- |
+| M1  | Three sequential hops v1→v2→v3→v4 in one launch            | L1    | **Done**                                                                               |
+| M2  | Same, one version per `reopen`/`testClone`                 | L1    | **Done**                                                                               |
+| M3  | File-backed migration, reopen twice, data preserved        | L2    | **Done**                                                                               |
+| M4  | `unsafeExecuteSql` step in a real migration                | L2    | **Done**                                                                               |
+| M5  | `addColumns` + `isIndexed: true`, index in `sqlite_master` | L2    | **Done**                                                                               |
+| M6  | `createTable` then write/query then reopen                 | L1    | **Done** (also in L2)                                                                  |
+| M7  | `migrationEvents.onStart` / `onSuccess`                    | L2    | **Done**                                                                               |
+| M8  | `migrationEvents.onError` when a step fails                | L2    | **Done**                                                                               |
+| M9  | ~10k rows preserved across migration                       | L2    | **Done** (one table)                                                                   |
+| M10 | Interrupted migration not half-applied                     | L2    | **Partial** — throwing step + reopen, not a process kill                               |
+| M11 | App upgrade, schema-v1 build → current, on device          | L3    | **Not done** — mechanism exists (encryption upgrade script); needs a v1 build (**D4**) |
 
 ### 4.2 Batches
 
-| # | Case | Layer | Status |
-| --- | --- | --- | --- |
-| B1 | Large create batch (10k), findable after reopen | L2 | **Done** |
-| B2 | Large batch / index-recreation path | L2 | **Partial** — large mixed batch; does not assert `sqlite_master` indices |
-| B3 | Large delete batch (10k `destroyPermanently`) | L2 | **Done** |
-| B4 | Mixed batch across ≥3 tables | L1 | **Partial** — mixed ops, small row counts (not “large”) |
-| B5 | Rollback leaves JS ID cache consistent | L1 | **Done** (skipped/weaker on LokiJS) |
-| B6 | Sequential 5 × 2k batches | L2 | **Done** |
-| B7 | `markAsDeleted` → `getDeletedRecords` → `destroyDeletedRecords` | L1 | **Partial** — 100 rows, not thousands |
-| B8 | Empty / no-op batch | L1 | **Done** |
+| #   | Case                                                            | Layer | Status                                                              |
+| --- | --------------------------------------------------------------- | ----- | ------------------------------------------------------------------- |
+| B1  | Large create batch (10k), findable after reopen                 | L2    | **Done**                                                            |
+| B2  | Large batch / index drop-and-recreate path                      | L2    | **Done** (#143: when indices are dropped, and that they still work) |
+| B3  | Large delete batch (10k `destroyPermanently`)                   | L2    | **Done**                                                            |
+| B4  | Mixed batch across ≥3 tables                                    | L1    | **Partial** — small row counts                                      |
+| B5  | Rollback leaves JS ID cache consistent                          | L1    | **Done** (weaker on LokiJS)                                         |
+| B6  | Sequential 5 × 2k batches                                       | L2    | **Done**                                                            |
+| B7  | `markAsDeleted` → `getDeletedRecords` → `destroyDeletedRecords` | L1    | **Partial** — 100 rows                                              |
+| B8  | Empty / no-op batch                                             | L1    | **Done**                                                            |
+| B9  | Large `destroyMatching`, with and without conditions            | L2    | **Done** (added after the plan)                                     |
 
 ### 4.3 Concurrency
 
-| # | Case | Layer | Status |
-| --- | --- | --- | --- |
-| C1 | `Promise.all` of N writes, final count exact | L2 | **Partial** — `adapter.batch`, not `database.write` |
-| C2 | Reads during a write see committed data | L2 | **Partial** — adapter queue, not `Database._workQueue` |
-| C3 | `experimentalSubscribeWithColumns` while writes land | L2 | **Not done** |
-| C4 | Interleaved non-awaited batch/find/query | L2 | **Done** (adapter-level, file-backed) |
-| C5 | Two adapters, one file, both writing | L2 | **Done** (adapter-level) |
-| C6 | Two adapters, long write + read, no torn data | L2 | **Done** (adapter-level) |
-| C7 | C5 with `usesExclusiveLocking: true` | L2 | **Done** (adapter-level) |
-| C8 | NotesApp rapid add / pin / delete | L3 | **Written** — YAML only, not CI-proven |
-| P1 | Seed 100, `Q.take` pages, count stays 100 | L3 | **Written** — YAML only, not CI-proven |
-| P2 | Dynamic adds; Load more does not insert | L3 | **Written** — YAML only, not CI-proven |
-
-C5–C7 are the flake risk. Mitigation: assert invariants (no corruption, no lost rows) rather
-than orderings, keep the row counts modest, and if a case proves unstable on one platform,
-gate it per-platform with a comment rather than deleting it.
+| #   | Case                                                  | Layer | Status                                                        |
+| --- | ----------------------------------------------------- | ----- | ------------------------------------------------------------- |
+| C1  | `Promise.all` of N writes, final count exact          | L2    | **Partial** — `adapter.batch`, not `database.write`           |
+| C2  | Reads during a write see committed data               | L2    | **Partial** — adapter queue, not `Database._workQueue`        |
+| C3  | `experimentalSubscribeWithColumns` while writes land  | L2    | **Not done**                                                  |
+| C4  | Interleaved non-awaited batch/find/query              | L2    | **Done**                                                      |
+| C5  | Two adapters, one file, both writing                  | L2    | **Done**, stable (§0)                                         |
+| C6  | Two adapters, long write + read, no torn data         | L2    | **Done**, stable                                              |
+| C7  | C5 with `usesExclusiveLocking: true`                  | L2    | **Done**, stable                                              |
+| C8  | NotesApp rapid add / pin / delete                     | L3    | **Done** — `interaction-burst`, per-PR on iOS/Android/Windows |
+| C9  | Nested / fire-and-forget / observer-triggered writers | L3    | **Done** — `nested-writers` (iOS/Android)                     |
+| P1  | Seed 100, `Q.take` pages, count stays 100             | L3    | **Done** — `pagination-seed`, per-PR                          |
+| P2  | Dynamic adds; Load more does not insert               | L3    | **Done** — `pagination-dynamic`, per-PR                       |
 
 ### 4.4 Database cleanup
 
-| # | Case | Layer | Status |
-| --- | --- | --- | --- |
-| D1 | `unsafeResetDatabase` on a file, empty + writable after reopen | L2 | **Done** |
-| D2 | WAL/SHM sane after reset, file not growing | L2 | **Partial** — reopen works; sidecars not asserted |
-| D3 | LocalStorage cleared by reset | L1 intended | **Partial** — L2 adapter `setLocal`, not `Database.localStorage` |
-| D4 | `Database.unsafeResetDatabase` on native (ErrorAdapter, subscribers) | L2 | **Partial** — adapter reset only |
-| D5 | `deleteDatabaseFile` removes db + sidecars | L2 | **Not done** — skip on Android/Windows; iOS/node uses reset not delete; iOS native still omits sidecar unlink |
-| D6 | Reopen after delete does not resurrect cached IDs | L2 | **Done** |
-| D7 | 20× create-write-reset, no handle leak smoke | L2 | **Done** (smoke only; does not measure handles) |
+| #   | Case                                                                                           | Layer | Status                                                         |
+| --- | ---------------------------------------------------------------------------------------------- | ----- | -------------------------------------------------------------- |
+| D1  | `unsafeResetDatabase` on a file, empty + writable after reopen                                 | L2    | **Done**                                                       |
+| D2  | Journal mode unchanged after reset and reopen; file doesn't grow                               | L2    | **Partial** — reopen works, nothing asserted about WAL or size |
+| D3  | LocalStorage cleared by reset                                                                  | L2    | **Done** at adapter level; `Database.localStorage` not covered |
+| D4  | `Database.unsafeResetDatabase` on native (ErrorAdapter, pending work, caches, observers, seed) | L2    | **Partial** — adapter reset only                               |
+| D5  | `deleteDatabaseFile` removes db + sidecars                                                     | —     | **No longer applies** (#177)                                   |
+| D6  | Reopen after delete does not resurrect cached IDs                                              | L2    | **Done**                                                       |
+| D7  | 20× create-write-reset smoke                                                                   | L2    | **Done** (doesn't measure handles)                             |
+| D8  | Delete all notes in one statement on device                                                    | L3    | **Done** — `delete-all`                                        |
 
 ---
 
 ## 5. Phases
 
 Each phase independently mergeable, with a `CHANGELOG-Unreleased.md` entry (Internal
-section) and green `yarn ci:check`.
+section) and green CI.
 
-### Phase 0 — Headroom and harness (do this first)
+### Phase 0 — Headroom and harness ✅
 
-The iOS XCTest timeout was 100s; Phase 0 raised it to 600s. Keep an eye on wall time if
-L2 grows further.
-
-- [x] Raise the XCTest timeout in `native/iosTest/WatermelonTesterTests/BridgeTests.swift`
-      from 100s to 600s, and Cavy `waitTime` from 4s to 30s.
-- [ ] Record actual native-suite wall times on iOS / Android / Windows (the “measure” item
-      was marked done without numbers).
-- [ ] Decide the per-case timeout story (**D1**): a global bump, or per-case `waitTime`.
-- [x] Add `src/adapters/__tests__/sqliteTests/` with `index.js` + `helpers.js` and wire it
-      into `src/adapters/sqlite/test.js` and `src/adapters/sqlite/integrationTest.js`.
-- [x] File-database harness: unique names, temp/Documents resolution, `reopen`, cleanup.
+- [x] XCTest timeout 100s → 600s, Cavy `waitTime` 4s → 30s.
+- [x] Record native-suite wall times (§6).
+- [x] Timeout strategy (**D1**): in practice one global timeout per suite, and it has held at
+      today's sizes. Revisit if a step gets within ~2 minutes of its cap.
+- [x] `sqliteTests/` with `index.js` + `helpers.js`, wired into Jest and `integrationTest.js`.
+- [x] File-database harness.
 
 ### Phase 1 — Migrations
 
 - [x] M1, M2, M6 in `commonTests.js`.
-- [x] M3, M4, M5, M7, M8, M9 in `sqliteTests/migrations.js`.
-- [x] M10 (interrupted migration). If it exposes a real transactionality gap, split the fix
-      into its own commit.
-- [x] Extend `examples/NotesApp` to schema v3 (`sort_order`) with a second migration (**D4**)
-      and actually use that column in the list query (`Q.sortBy('sort_order', Q.desc)`).
+- [x] M3, M4, M5, M7, M8, M9, M10 in `sqliteTests/migrations.js`.
+- [x] NotesApp schema v3 (`sort_order`) with a second migration, used in the list query.
 
-### Phase 2 — Batches
+### Phase 2 — Batches ✅
 
 - [x] B4, B5, B7, B8 in `commonTests.js`.
-- [x] B1, B2, B3, B6 in `sqliteTests/batches.js`, with row counts tuned to the Phase 0
-      time budget (start at 10k; drop if a device job gets slow).
+- [x] B1, B2, B3, B6 (+ large `destroyMatching`) in `sqliteTests/batches.js`.
 
-### Phase 3 — Concurrency and `Database`-level coverage
+### Phase 3 — `Database`-level coverage on device (next)
 
-- [x] Adapter-level C1, C2, C4, C5, C6, C7 in `sqliteTests/concurrency.js` (file-backed
-      `batch` / two adapters).
-- [ ] Construct a real `Database` + models in `databaseLevel.js` (file comment claims this;
-      the file only tests adapter LocalStorage and cached IDs).
-- [ ] C1–C2 as specified: `database.write` / `_workQueue`, not only `adapter.batch`.
-- [ ] C3: `experimentalSubscribeWithColumns` while concurrent writes land.
-- [ ] Watch C5–C7 for flakes across two full native CI runs.
+Adapter-level C1, C2, C4–C7 are done and stable. What's left is everything above the adapter.
+Plan: give `databaseLevel.js` a real `Database` with `@field` models on a file-backed adapter
+(legacy decorators are already on in the root `babel.config.js`, which the native test bundle
+uses; Windows doesn't bundle this suite any more, so its Metro config isn't affected).
 
-### Phase 4 — Cleanup, and the native work it needs
+- [x] Adapter-level C1, C2, C4, C5, C6, C7.
+- [x] C5–C7 flake-free over many CI runs (§0).
+- [ ] Records written through models survive a new `Database` on the same file.
+- [ ] C1: `Promise.all` of N `database.write` blocks, serialized (never two at once), none lost.
+- [ ] C2: a reader queued behind a writer sees all of its batches; one queued before sees none.
+- [ ] A writer that throws releases the queue; batches it already committed stay (writers
+      aren't transactions).
+- [ ] C3: `experimentalSubscribe` / `…WithColumns` / `…ToCount` during concurrent writes:
+      final emission complete, counts never go backwards, a column update re-emits.
+- [ ] D4: `Database.unsafeResetDatabase` on a file — collections and `Database.localStorage`
+      empty, old IDs not findable, writes work, reopen empty, a still-subscribed query
+      refetches to empty (`resetObservablesCache`), `seed` reapplied (and not with
+      `{ reapplySeed: false }`).
 
-- [x] Implement `deleteDatabaseFile` + `-wal`/`-shm` unlink on **Android** and **Windows**.
-- [ ] iOS `deleteDatabaseFile` still removes only the main file — add sidecar unlink to match.
-- [ ] Call `deleteDatabaseFile` in D5 (today: `unsafeResetDatabase`). Stop skipping Android/Windows.
-- [ ] `cleanupDb` / `assertDbExists` / `assertSidecars` on device (today: node-only).
-- [ ] Native file-exists hook or honest pragma-based sidecar asserts (**D3**).
+### Phase 4 — Cleanup
+
 - [x] D1, D7 file-backed reset smoke.
-- [ ] D2 sidecar assertions; D4 `Database` + ErrorAdapter / subscriber warning.
 - [x] D3 adapter `setLocal` cleared on reset; D6 stale ID after destroy + clone.
+- [x] ~~`deleteDatabaseFile` on Android/Windows/iOS, D5~~ — removed in #177; reset stays in
+      place.
+- [ ] D2 via pragmas (**D3**): `select journal_mode from pragma_journal_mode()` through
+      `unsafeQueryRaw` (verified to work on the node engine) is the same before a reset, after
+      it, and after a reopen; `pragma_page_count()` after a reset matches a fresh database.
+      Expected modes differ per engine: native opens files with `wal` (`Database.cpp`), the
+      node engine leaves SQLite's default `delete`, wa-sqlite sets `DELETE`. Worth doing on
+      native specifically: reset there is `SQLITE_DBCONFIG_RESET_DATABASE` + `VACUUM`, which
+      rebuilds the file, and WAL mode lives in the file header.
 
-Note the overlap with `plans/database-encryption.md` §4.4 / Phase 3, which needs the same
-`deleteDatabaseFile` and sidecar work.
-
-### Phase 5 — L3: `NotesApp` black-box flows
+### Phase 5 — L3: NotesApp black-box flows
 
 Contract for pagination flows (easy to get wrong):
 
@@ -446,75 +387,88 @@ Contract for pagination flows (easy to get wrong):
   will tap the overlay instead of the app.
 - Always `cd examples/NotesApp` before `maestro test`. Reuse Metro on port 8081 if it is already up.
 
-- [x] `testID`s, schema v3 `sort_order` used in the query, Load more = `Q.take` only.
-- [x] YAML in `examples/NotesApp/maestro/` for cold-start, add-pin-delete, kill-and-relaunch,
-      C8, P1, P2.
-- [ ] Run those six flows on a booted simulator after rebuild; record pass/fail here.
-- [ ] M11: v1-schema build artifact, install, seed, install current schema over it.
-- [ ] Nightly / `workflow_dispatch` GitHub Actions workflow (not per-PR `ci.yml`).
+- [x] `testID`s, schema v3 `sort_order` in the query, Load more = `Q.take` only.
+- [x] Flows: cold-start, add-pin-delete, kill-and-relaunch, interaction-burst, pagination-seed,
+      pagination-dynamic, delete-all, nested-writers, sync.
+- [x] In CI: per-PR on iOS and Android (every flow in `maestro/`), Windows equivalents via
+      WinAppDriver. iOS driver deaths retried once (#240).
+- [ ] M11: schema-v1 build, install, add notes, install the current build over it, assert the
+      notes survive and the v1→v2→v3 migrations ran. Reuse the encryption upgrade script's
+      install / pull-DB / check steps (`scripts/ci-notesapp-encryption-upgrade.sh`).
 
 ---
 
 ## 6. CI impact
 
-| Job | Today | Expected after | Notes |
-| --- | --- | --- | --- |
-| `ci-check` (Jest) | fast | +L2 cases against `better-sqlite3` | `jest.config.js` has `bail: true`; with a much larger suite, consider dropping it so one failure doesn't hide the rest (**D2**) |
-| `ios` | XCTest wait **600s** | watch wall time as L2 grows | Phase 0 done; original 100s cap is gone |
-| `android` | 5-min wait | likely fine | slowest device, largest headroom already |
-| `windows` | 180s `waitUntil`, 90-min job | may need a higher `waitUntil` | `examples/NotesApp_windows/e2e/integration.test.js` |
-| new L3 workflow | **missing** | own workflow | not per-PR; Maestro YAML is local-only today |
+Measured on three green `master` runs (2026-11-28 → 2026-11-30). Step times include building
+the test host, so they are upper bounds for the suite itself.
 
-If the native suite outgrows its budget even after Phase 0, shard it: `integrationTests.js`
-already takes an array of spec functions, so splitting into "core" (per-PR) and "extended"
-(nightly) is a small change to that file plus an env flag.
+| Job                        | Step that runs the suite                   | Step time  | Cap                                              | Notes                                                |
+| -------------------------- | ------------------------------------------ | ---------- | ------------------------------------------------ | ---------------------------------------------------- |
+| JavaScript tests           | Jest                                       | job ~2 min | —                                                | `bail: true` (**D2**)                                |
+| iOS tests                  | `yarn test:ios` (build + XCTest/Cavy)      | 434–475 s  | XCTest wait 600 s (suite only); job 90 min       | comfortable                                          |
+| Android tests              | `run tests` (build + instrumented/Cavy)    | 303–389 s  | `BridgeTest` wait 5 min (suite only); job 60 min | comfortable                                          |
+| NotesApp web (wa-sqlite)   | Playwright, incl. L1/L2 in Chromium        | 54–57 s    | job 20 min                                       |                                                      |
+| NotesApp Android (Maestro) | all flows                                  | ~381 s     |                                                  |                                                      |
+| NotesApp iOS (Maestro)     | all flows (+ one retry if the driver dies) | 869–1156 s |                                                  | slowest e2e job; the one failure in the last 30 runs |
+| Windows NotesApp           | WinAppDriver flows                         | 92–104 s   |                                                  |                                                      |
+
+L3 ended up per-PR rather than nightly: the app builds run in their own jobs, so a flaky flow
+re-runs only the tests. Phase 3 adds a few small file-backed cases and should not move these
+numbers. If the native suite outgrows its budget, shard it: `integrationTests.js` already
+takes an array of spec functions, so a "core" (per-PR) and "extended" (nightly) split is a
+small change plus an env flag.
 
 ---
 
 ## 7. Risks
 
-| Risk | Mitigation |
-| --- | --- |
-| iOS 100s XCTest timeout turns new tests into red CI | Phase 0 raised it to 600s; re-measure if L2 grows |
-| Multi-connection cases (C5–C7) flake on one platform | Assert invariants not orderings; modest row counts; per-platform gating with a comment over deletion |
-| Large-batch cases (B1–B3, M9) slow every device job | Tune sizes against Phase 0 measurements; shard if needed |
-| Device storage fills up from file-backed tests | Mandatory per-case cleanup incl. sidecars; unique names |
-| New cases in `commonTests.js` break the LokiJS suite | Only genuinely engine-agnostic cases go to L1; everything else to L2 |
-| Adding `Database`-level tests to the native bundle pulls in more of `src` and may hit Metro config in `NotesApp_windows` | `metro.config.js` there already whitelists integration-test deps; extend it in the same commit and verify the Windows job |
-| L3 upgrade test is fiddly and could rot | Keep it out of the per-PR path; if it can't be made reliable, keep M3's `reopen` coverage and document the gap |
-| Duplicate native file-handling work with the encryption plan | Coordinate: land `deleteDatabaseFile` + sidecars once, in whichever plan moves first |
+| Risk                                                             | Mitigation                                                                                                                                                              |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A Phase 3 observer test is timing-sensitive on device            | Wait for a condition (final count) with a timeout, assert invariants (monotonic counts, final contents) rather than exact emission sequences                            |
+| `Database`-level tests pull more of `src` into the native bundle | iOS/Android bundle from the repo root with the root Babel config; Windows no longer bundles the suite. Verify with `yarn test:ios` / `yarn test:android` before merging |
+| Multi-connection cases (C5–C7) flake                             | Stable over 30 runs; keep asserting invariants, gate per platform with a comment rather than delete                                                                     |
+| Large-batch cases slow the device jobs                           | Current step times leave headroom (§6); shard if needed                                                                                                                 |
+| Files from L2 cases pile up on developer devices                 | CI devices start fresh; reset-in-place cases leave small empty files. Accept, or reset at the end of each case                                                          |
+| iOS Maestro is the flakiest job                                  | Driver-death retry (#240); diagnostics uploaded on failure                                                                                                              |
+| M11 upgrade flow is fiddly and could rot                         | Build on the encryption upgrade script, which already runs per-PR on three platforms                                                                                    |
 
 ---
 
-## 8. Decisions needed
+## 8. Decisions
 
-- **D1.** Timeout strategy for the native suite: one generous global timeout, or per-case
-  `waitTime` for the slow cases? Related: do we shard into core/extended now or wait until
-  it hurts?
-- **D2.** Drop `bail: true` from `jest.config.js` so a large suite reports all failures in
-  one run?
-- **D3.** How do sidecar assertions work on device? Add a tiny native file-exists hook, or
-  infer WAL behavior indirectly (e.g. via `pragma journal_mode` and `wal_checkpoint`)?
-  Indirect is cheaper and needs no native API; a hook is more honest about what's on disk.
-- **D4.** How do we get a schema-v1 `NotesApp` build for the upgrade test — a build-time env
-  flag that selects v1 schema + no migrations, a checked-in second app variant, or a
-  pre-built artifact? The reference app is already on schema v3 (`pinned` + `sort_order`).
-  Remaining work is only the old-build artifact for M11.
-- **D5.** L3 driver: **Maestro chosen** (YAML in-repo). Detox not used. Remaining: run locally
-  and add CI.
-- **D6.** Do the concurrency cases need a deterministic scheduler/barrier helper (something
-  like `src/__tests__/utils/makeScheduler.js`) to be reliable on device, or is
-  `Promise.all` + invariant assertions enough? Current C1–C7 use `Promise.all` only.
+Settled in practice:
+
+- **D1.** One global timeout per native suite (600 s iOS, 5 min Android). No per-case timeouts
+  were needed; the measured step times (§6) leave headroom. Revisit if a step gets near its cap.
+- **D5.** Maestro for iOS/Android, WinAppDriver for Windows. In per-PR CI.
+
+Still open:
+
+- **D2.** Drop `bail: true` from `jest.config.js` so a run reports every failure, not just the
+  first?
+- **D3.** Sidecar/WAL checks on device: pragma-based (`journal_mode`, `page_count`) through
+  `unsafeQueryRaw`, or a native file-exists hook? **Recommendation: pragmas.** They need no
+  native API and work on every engine. The hook's main use was cleanup alongside
+  `deleteDatabaseFile`, which no longer exists.
+- **D4.** How to get a schema-v1 NotesApp build for M11. The encryption upgrade picks its
+  build with an env var read at build time (`NITROMELONDB_ENCRYPTION`), which is the precedent
+  for a build-time flag that selects the v1 schema with no migrations. Alternatives: a checked-in
+  second app variant, or a stored build artifact.
+- **D6.** Do the concurrency cases need a deterministic scheduler (`src/__tests__/utils/makeScheduler.js`)
+  on device? So far `Promise.all` + invariant assertions has been stable; keep it unless a
+  Phase 3 case flakes.
 
 ---
 
 ## 9. Open questions
 
-- Should the native suite run a real `Database` at all (Phase 3), or is that scope creep for
-  an "adapter integration" suite? **Still unanswered — and still not done.** Writers, observers
-  and the work queue remain Jest/mock-only aside from NotesApp (L3).
-- Is there value in an on-device sync round-trip against a fake in-process backend? It would
-  cover `unsafeLoadFromSync` and migration syncs on real SQLite, which today are mock-only —
-  but it's a large addition and arguably its own plan.
-- Should `examples/benchmark` and the large-batch cases share size constants, so a
-  performance regression shows up in both places consistently?
+- Should the native suite run a real `Database` (Phase 3), or is that scope creep for an
+  "adapter integration" suite? NotesApp and `nested-writers` cover some of it at L3, but
+  ordering, observer and reset semantics are still asserted only in Jest.
+- ~~On-device sync round trip~~ — covered at L3: `maestro/sync.yaml` against the reference
+  server, and two wa-sqlite devices syncing in `web-tests/sync.spec.ts`.
+- Should `examples/benchmark` and the large-batch cases share size constants, so a performance
+  regression shows up in both places consistently?
+- Should the node engine also open file databases in WAL mode, like native? Today it stays in
+  SQLite's default `delete` mode, so Jest never exercises WAL.
