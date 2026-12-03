@@ -7655,5 +7655,26 @@
       "ram": 177,
       "fps": 52.2
     }
+  },
+  {
+    "sha": "51ad5be3b10a666b4313f905d9ea9aab39d552fa",
+    "date": "2026-12-03T06:16:41.094Z",
+    "prNumber": 281,
+    "subject": "build(deps): bump addressable (#281)",
+    "android": {
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 19.8,
+      "ram": 179,
+      "fps": 55.2
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 20.1,
+      "ram": 178,
+      "fps": 55.1
+    }
   }
 ]
