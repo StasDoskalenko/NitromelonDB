@@ -33,8 +33,8 @@
     "@expo/xcpretty/js-yaml": "^4.3.2",
     "xcode/uuid": "^11.1.1",
     "@nozbe/watermelondb/@babel/runtime": "^7.26.10",
-    "glob@npm:^13.0.0": "^14.0.4",
-    "minimatch@npm:^10.2.2": "^11.0.5"
+    "glob@npm:^13.0.0": "^14.0.6",
+    "minimatch@npm:^10.2.2": "^11.0.8"
   },
   "packageManager": "yarn@4.18.0"
 }
