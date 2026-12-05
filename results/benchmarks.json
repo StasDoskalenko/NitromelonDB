@@ -7992,5 +7992,26 @@
       "ram": 180,
       "fps": 54.9
     }
+  },
+  {
+    "sha": "9ba79670e4a18179a1b6f180463fb93ef259cd59",
+    "date": "2026-12-05T18:56:07.498Z",
+    "prNumber": 287,
+    "subject": "fix(sqlite): make unsafeCloseConnection() close the connection on React Native (#287)",
+    "android": {
+      "iterationCount": 5,
+      "score": 94,
+      "cpu": 31.1,
+      "ram": 177,
+      "fps": 53
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 95,
+      "cpu": 30,
+      "ram": 178,
+      "fps": 53.4
+    }
   }
 ]
