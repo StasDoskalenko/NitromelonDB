@@ -65,6 +65,7 @@ class SqliteSyncDispatcher implements SqliteDispatcher {
   _db: NitromelonDatabase | NativeDatabase
   _nitro: Nitromelon
   _unsafeErrorListener: (error: Error) => void
+  _isClosed: boolean = false
 
   constructor(
     dbName: string,
@@ -107,7 +108,25 @@ class SqliteSyncDispatcher implements SqliteDispatcher {
     let methodName: string = name
     let args = _args
 
-    if (methodName === 'query' && !global.HermesInternal) {
+    if (this._isClosed) {
+      // As on Node, closing again does nothing. Every other call fails: the native object can't
+      // reopen a connection it closed
+      if (name === 'unsafeCloseConnection') {
+        callback({ value: undefined as T })
+      } else {
+        callback({
+          error: new Error(
+            `Cannot run database method ${name} because the connection was closed with unsafeCloseConnection(). Create a new SQLiteAdapter to open the database again.`,
+          ),
+        })
+      }
+      return
+    }
+
+    if (methodName === 'unsafeCloseConnection') {
+      // The HybridObject's name for it
+      methodName = 'unsafeClose'
+    } else if (methodName === 'query' && !global.HermesInternal) {
       methodName = 'queryAsArray'
     } else if (
       (methodName === 'query' || methodName === 'unsafeQueryRaw') &&
@@ -148,6 +167,9 @@ class SqliteSyncDispatcher implements SqliteDispatcher {
       }
       // Nitro HybridObject methods read NativeState from `this`.
       let result = method.apply(this._db, args)
+      if (methodName === 'unsafeClose') {
+        this._isClosed = true
+      }
       if (result instanceof Error) {
         throw result
       } else if (result instanceof Promise) {
