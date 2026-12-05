@@ -909,9 +909,9 @@ export default class SQLiteAdapter implements DatabaseAdapter {
     )
   }
 
-  // Node/Electron only — releases the native file handle so the database file
-  // can be deleted or reopened elsewhere. Native (iOS/Android/Windows Nitro)
-  // has no equivalent: the app process owns the connection for its lifetime.
+  // Releases the native file handle so the database file can be deleted or reopened
+  // elsewhere (e.g. by another adapter that encrypts it in place). Every later call on
+  // this adapter fails; closing again does nothing.
   unsafeCloseConnection(callback: ResultCallback<void>): void {
     this._dispatcher.call<void>('unsafeCloseConnection', [], callback)
   }
