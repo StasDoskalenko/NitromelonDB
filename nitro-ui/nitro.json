@@ -1,0 +1,13 @@
+{
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "environment": "bare",
+  "cxxNamespace": ["nitromelondb"],
+  "apple": {
+    "moduleName": "NitromelonDB"
+  },
+  "android": {
+    "namespace": ["nitromelondb"],
+    "cxxLibName": "NitromelonDB"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm", "shared", "vendor"]
+}

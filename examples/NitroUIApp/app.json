@@ -1,0 +1,13 @@
+{
+  "name": "NitroUIApp",
+  "modules": [
+    "Modules/*",
+    "node_modules/nitro-ui-glass",
+    "node_modules/nitromelondb-nitro-ui"
+  ],
+  "bundler": {
+    "plugins": [
+      "nitromelondb-nitro-ui/bundler"
+    ]
+  }
+}

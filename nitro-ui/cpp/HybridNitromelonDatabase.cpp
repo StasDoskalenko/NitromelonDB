@@ -1,0 +1,559 @@
+#include "HybridNitromelonDatabase.hpp"
+
+#include "DatabasePlatform.h"
+
+#include <algorithm>
+#include <cassert>
+#include <cstdlib>
+#include <stdexcept>
+#include <type_traits>
+#include <unordered_set>
+
+// Keep in step with native/nitro/HybridNitromelonDatabase.cpp (the Nitro 0.x / React Native twin).
+// The raw-JSI helpers below are the same code. They move into one shared file when the React Native
+// module moves to Nitro v1 and the 0.x adapter is deleted (issue #285).
+
+namespace margelo::nitro::nitromelondb {
+
+using ::watermelondb::SqliteBatchOperation;
+using ::watermelondb::SqliteQueryRecord;
+using ::watermelondb::SqliteRow;
+using ::watermelondb::SqliteValue;
+using ::watermelondb::SyncColumn;
+using ::watermelondb::SyncColumnType;
+using ::watermelondb::SyncSchema;
+using ::watermelondb::platform::consoleError;
+using ::watermelondb::platform::consoleLog;
+
+using Value = HybridNitromelonDatabase::Value;
+using Row = HybridNitromelonDatabase::Row;
+
+namespace {
+
+SqliteValue toSqliteValue(const Value& value) {
+  return std::visit(
+      [](auto&& v) -> SqliteValue {
+        using T = std::decay_t<decltype(v)>;
+        if constexpr (std::is_same_v<T, nitro::NullType>) {
+          return nullptr;
+        } else {
+          return v;
+        }
+      },
+      value);
+}
+
+std::vector<SqliteValue> toSqliteArgs(const std::vector<Value>& args) {
+  std::vector<SqliteValue> sqliteArgs;
+  sqliteArgs.reserve(args.size());
+  for (const auto& arg : args) {
+    sqliteArgs.push_back(toSqliteValue(arg));
+  }
+  return sqliteArgs;
+}
+
+Value toNitroValue(const SqliteValue& value) {
+  return std::visit(
+      [](auto&& v) -> Value {
+        using T = std::decay_t<decltype(v)>;
+        if constexpr (std::is_same_v<T, std::nullptr_t>) {
+          return nitro::null;
+        } else {
+          return v;
+        }
+      },
+      value);
+}
+
+Row toRow(const SqliteRow& row) {
+  Row result;
+  result.reserve(row.size());
+  for (const auto& [column, value] : row) {
+    result.emplace(column, toNitroValue(value));
+  }
+  return result;
+}
+
+std::variant<std::string, Row> toCachedRecord(const SqliteQueryRecord& record) {
+  if (std::holds_alternative<std::string>(record)) {
+    return std::get<std::string>(record);
+  }
+  return toRow(std::get<SqliteRow>(record));
+}
+
+SyncSchema toSyncSchema(const NitromelonSyncSchema& schema) {
+  SyncSchema tables;
+  for (const auto& [tableName, table] : schema.tables) {
+    std::vector<SyncColumn> columns;
+    columns.reserve(table.columnArray.size());
+    for (size_t i = 0; i < table.columnArray.size(); i++) {
+      const auto& input = table.columnArray[i];
+      SyncColumn column;
+      column.index = static_cast<int>(i);
+      column.name = input.name;
+      if (input.type == "number") {
+        column.type = SyncColumnType::Number;
+      } else if (input.type == "boolean") {
+        column.type = SyncColumnType::Boolean;
+      } else if (input.type == "string") {
+        column.type = SyncColumnType::String;
+      } else {
+        throw std::runtime_error("invalid column type in schema");
+      }
+      column.isOptional = input.isOptional.value_or(false);
+      columns.push_back(std::move(column));
+    }
+    tables[tableName] = std::move(columns);
+  }
+  return tables;
+}
+
+std::vector<SqliteValue> jsiToSqliteArgs(jsi::Runtime& runtime, const jsi::Value& value) {
+  jsi::Array array = value.asObject(runtime).asArray(runtime);
+  size_t length = array.size(runtime);
+  std::vector<SqliteValue> args;
+  args.reserve(length);
+  for (size_t i = 0; i < length; i++) {
+    jsi::Value arg = array.getValueAtIndex(runtime, i);
+    if (arg.isNull() || arg.isUndefined()) {
+      args.emplace_back(nullptr);
+    } else if (arg.isString()) {
+      args.emplace_back(arg.getString(runtime).utf8(runtime));
+    } else if (arg.isNumber()) {
+      args.emplace_back(arg.getNumber());
+    } else if (arg.isBool()) {
+      args.emplace_back(arg.getBool());
+    } else {
+      throw jsi::JSError(runtime, "Invalid argument type for query");
+    }
+  }
+  return args;
+}
+
+jsi::Value sqliteValueToJsi(jsi::Runtime& runtime, const SqliteValue& value) {
+  return std::visit(
+      [&](auto&& v) -> jsi::Value {
+        using T = std::decay_t<decltype(v)>;
+        if constexpr (std::is_same_v<T, std::nullptr_t>) {
+          return jsi::Value::null();
+        } else if constexpr (std::is_same_v<T, std::string>) {
+          return jsi::String::createFromUtf8(runtime, v);
+        } else {
+          return jsi::Value(v);
+        }
+      },
+      value);
+}
+
+// Turns positional rows into jsi::Objects. PropNameIDs are created once per query. If a column
+// name repeats (raw SQL selecting `a.id, b.id`), the first one wins, same as Database::resultRow().
+class RowObjectBuilder {
+public:
+  RowObjectBuilder(jsi::Runtime& runtime, const std::vector<SqliteValue>& columnNames) : runtime_(runtime) {
+    std::unordered_set<std::string> seen;
+    for (size_t i = 0; i < columnNames.size(); i++) {
+      const auto& name = std::get<std::string>(columnNames[i]);
+      if (seen.insert(name).second) {
+        columns_.emplace_back(i, jsi::PropNameID::forUtf8(runtime_, name));
+      }
+    }
+  }
+
+  jsi::Object build(const std::vector<SqliteValue>& values) {
+    jsi::Object object(runtime_);
+    for (const auto& [index, name] : columns_) {
+      object.setProperty(runtime_, name, sqliteValueToJsi(runtime_, values[index]));
+    }
+    return object;
+  }
+
+private:
+  jsi::Runtime& runtime_;
+  std::vector<std::pair<size_t, jsi::PropNameID>> columns_;
+};
+
+} // namespace
+
+const std::shared_ptr<const HybridClass>& HybridNitromelonDatabase::Class::get() {
+  static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
+    clazz.registerRawHybridMethod<HybridNitromelonDatabase>("queryJSI", 3, &HybridNitromelonDatabase::queryJSI);
+    clazz.registerRawHybridMethod<HybridNitromelonDatabase>("unsafeQueryRawJSI", 2,
+                                                            &HybridNitromelonDatabase::unsafeQueryRawJSI);
+    clazz.registerRawHybridMethod<HybridNitromelonDatabase>("batchJSI", 1, &HybridNitromelonDatabase::batchJSI);
+    clazz.registerRawHybridMethod<HybridNitromelonDatabase>("setStoreWholeNumbersAsIntegers", 1,
+                                                            &HybridNitromelonDatabase::setStoreWholeNumbersAsIntegers);
+  });
+  return hybridClass;
+}
+
+// Rows are read into compact positional C++ vectors first, then converted in one tight loop into an
+// array of known size (see the React Native twin for the measurements behind this).
+jsi::Value HybridNitromelonDatabase::queryJSI(jsi::Runtime& runtime, const jsi::Value&, const jsi::Value* args,
+                                              size_t count) {
+  assert(initialized_);
+  if (count != 3) {
+    throw jsi::JSError(runtime, "queryJSI(tableName, sql, args) expects 3 arguments");
+  }
+  auto tableName = args[0].asString(runtime).utf8(runtime);
+  auto sql = args[1].asString(runtime).utf8(runtime);
+  auto items = database().queryAsArray(tableName, sql, jsiToSqliteArgs(runtime, args[2]));
+  if (items.empty()) {
+    return jsi::Array(runtime, 0);
+  }
+
+  // items[0] is the column names, then either a cached record's id or a row's values
+  RowObjectBuilder builder(runtime, std::get<std::vector<SqliteValue>>(items[0]));
+  jsi::Array records(runtime, items.size() - 1);
+  for (size_t i = 1; i < items.size(); i++) {
+    if (std::holds_alternative<std::string>(items[i])) {
+      records.setValueAtIndex(runtime, i - 1, jsi::String::createFromUtf8(runtime, std::get<std::string>(items[i])));
+    } else {
+      records.setValueAtIndex(runtime, i - 1, builder.build(std::get<std::vector<SqliteValue>>(items[i])));
+    }
+  }
+  return records;
+}
+
+jsi::Value HybridNitromelonDatabase::unsafeQueryRawJSI(jsi::Runtime& runtime, const jsi::Value&, const jsi::Value* args,
+                                                       size_t count) {
+  assert(initialized_);
+  if (count != 2) {
+    throw jsi::JSError(runtime, "unsafeQueryRawJSI(sql, args) expects 2 arguments");
+  }
+  auto sql = args[0].asString(runtime).utf8(runtime);
+  auto rows = database().unsafeQueryRawAsArray(sql, jsiToSqliteArgs(runtime, args[1]));
+  if (rows.empty()) {
+    return jsi::Array(runtime, 0);
+  }
+
+  RowObjectBuilder builder(runtime, rows[0]);
+  jsi::Array result(runtime, rows.size() - 1);
+  for (size_t i = 1; i < rows.size(); i++) {
+    result.setValueAtIndex(runtime, i - 1, builder.build(rows[i]));
+  }
+  return result;
+}
+
+jsi::Value HybridNitromelonDatabase::setStoreWholeNumbersAsIntegers(jsi::Runtime& runtime, const jsi::Value&,
+                                                                    const jsi::Value* args, size_t count) {
+  if (count != 1 || !args[0].isBool()) {
+    throw jsi::JSError(runtime, "setStoreWholeNumbersAsIntegers(enabled) expects 1 boolean argument");
+  }
+  // Doesn't open the database: opening can fail (a wrong passphrase), and that has to surface from
+  // initialize(), where SQLiteAdapter reports setup errors
+  storeWholeNumbersAsIntegers_ = args[0].getBool();
+  if (db_) {
+    db_->setStoreWholeNumbersAsIntegers(storeWholeNumbersAsIntegers_);
+  }
+  return jsi::Value::undefined();
+}
+
+// Reads the encoded batch ([cacheBehavior, table | null, sql, argBatches][]) straight from the JS
+// arrays, without a JSON round trip or Nitro's variant copies.
+jsi::Value HybridNitromelonDatabase::batchJSI(jsi::Runtime& runtime, const jsi::Value&, const jsi::Value* args,
+                                              size_t count) {
+  assert(initialized_);
+  if (count != 1) {
+    throw jsi::JSError(runtime, "batchJSI(operations) expects 1 argument");
+  }
+  jsi::Array operations = args[0].asObject(runtime).asArray(runtime);
+  size_t operationsCount = operations.size(runtime);
+  std::vector<SqliteBatchOperation> cppOps;
+  cppOps.reserve(operationsCount);
+  for (size_t i = 0; i < operationsCount; i++) {
+    jsi::Array operation = operations.getValueAtIndex(runtime, i).asObject(runtime).asArray(runtime);
+    SqliteBatchOperation cppOp;
+    cppOp.cacheBehavior = operation.getValueAtIndex(runtime, 0).asNumber();
+    jsi::Value table = operation.getValueAtIndex(runtime, 1);
+    if (table.isString()) {
+      cppOp.table = table.getString(runtime).utf8(runtime);
+    }
+    cppOp.sql = operation.getValueAtIndex(runtime, 2).asString(runtime).utf8(runtime);
+    jsi::Array argBatches = operation.getValueAtIndex(runtime, 3).asObject(runtime).asArray(runtime);
+    size_t argBatchesCount = argBatches.size(runtime);
+    cppOp.argBatches.reserve(argBatchesCount);
+    for (size_t j = 0; j < argBatchesCount; j++) {
+      cppOp.argBatches.push_back(jsiToSqliteArgs(runtime, argBatches.getValueAtIndex(runtime, j)));
+    }
+    cppOps.push_back(std::move(cppOp));
+  }
+  database().batch(cppOps);
+  return jsi::Value::undefined();
+}
+
+HybridNitromelonDatabase::HybridNitromelonDatabase(std::string dbName, bool usesExclusiveLocking)
+    : dbName_(std::move(dbName)), usesExclusiveLocking_(usesExclusiveLocking) {}
+
+::watermelondb::Database& HybridNitromelonDatabase::database() {
+  if (!db_) {
+    // Throws if it can't be opened with passphrase_ (wrong key, ...). db_ stays empty then, so the
+    // next call tries again and gets the same error.
+    db_ = std::make_shared<::watermelondb::Database>(nullptr, dbName_, usesExclusiveLocking_, passphrase_,
+                                                     allowUnencrypted_, plaintextHeader_);
+    // Not needed after opening: don't keep the key around longer than necessary
+    std::fill(passphrase_.begin(), passphrase_.end(), '\0');
+    passphrase_.clear();
+    db_->setStoreWholeNumbersAsIntegers(storeWholeNumbersAsIntegers_);
+    std::weak_ptr<::watermelondb::Database> weakDatabase = db_;
+    ::watermelondb::platform::onDestroy([weakDatabase]() {
+      if (auto databaseToDestroy = weakDatabase.lock()) {
+        consoleLog("Destroying database due to host teardown");
+        databaseToDestroy->destroy();
+      }
+    });
+
+    // A memory alert after this HybridObject is gone is a no-op, not a use-after-free
+    std::weak_ptr<HybridObject> weakSelf = weak_from_this();
+    ::watermelondb::platform::onMemoryAlert([weakSelf]() {
+      auto self = weakSelf.lock();
+      if (!self) {
+        return;
+      }
+      auto hybridDatabase = self->shared_cast<HybridNitromelonDatabase>();
+      if (!hybridDatabase) {
+        return;
+      }
+      consoleLog("Memory-pressure alert received: releasing SQLite memory and notifying JS-side caches");
+      if (hybridDatabase->db_) {
+        hybridDatabase->db_->releaseMemory();
+      }
+      if (hybridDatabase->memoryWarningCallback_) {
+        // Runs on the JS thread (Callback dispatches there)
+        (*hybridDatabase->memoryWarningCallback_)();
+      }
+    });
+  }
+  return *db_;
+}
+
+void HybridNitromelonDatabase::onMemoryWarning(const Callback<void()>& callback) {
+  memoryWarningCallback_ = callback;
+}
+
+void HybridNitromelonDatabase::setEncryption(const std::string& passphrase, bool allowUnencrypted,
+                                             bool plaintextHeader) {
+  if (db_) {
+    throw std::runtime_error("setEncryption() must be called before the database is opened (before any other call)");
+  }
+  passphrase_ = passphrase;
+  allowUnencrypted_ = allowUnencrypted;
+  plaintextHeader_ = plaintextHeader;
+}
+
+bool HybridNitromelonDatabase::isEncrypted() {
+  return database().isEncrypted();
+}
+
+bool HybridNitromelonDatabase::hasPlaintextHeader() {
+  return database().hasPlaintextHeader();
+}
+
+Promise<void> HybridNitromelonDatabase::changeEncryptionKey(const std::string& newPassphrase) {
+  if (!initialized_) {
+    throw std::runtime_error("changeEncryptionKey() needs a database that's set up");
+  }
+  database();
+  // The background thread keeps the connection alive even if this object goes away meanwhile
+  std::shared_ptr<::watermelondb::Database> db = db_;
+  return Promise<void>::async([db, newPassphrase]() { db->changeEncryptionKey(newPassphrase); });
+}
+
+double HybridNitromelonDatabase::encryptionProgress() {
+  // Never opens the database (or waits for it): a re-key only runs on one that's open
+  return db_ ? db_->encryptionProgress() : -1;
+}
+
+NitromelonInitializeResult HybridNitromelonDatabase::initialize(const std::string& dbName, double expectedVersion) {
+  int databaseVersion = database().getUserVersion();
+  int expected = static_cast<int>(expectedVersion);
+
+  if (databaseVersion == expected) {
+    database().fitStatementCacheToSchema();
+    initialized_ = true;
+    return NitromelonInitializeResult("ok", std::nullopt);
+  }
+  if (databaseVersion == 0) {
+    // Version 0 normally means a new, empty database. One with tables wasn't set up by NitromelonDB,
+    // or its header is damaged: setting it up from scratch would silently delete them. Same as
+    // src/adapters/sqlite/tablesWithoutVersion.ts.
+    if (database().hasUserObjects()) {
+      throw std::runtime_error(
+          "The database \"" + dbName +
+          "\" has tables but no schema version (PRAGMA user_version is 0), so it wasn't set up by NitromelonDB, "
+          "or its file header is damaged. Setting it up as a new database would delete those tables, so "
+          "NitromelonDB won't do it on its own. To delete them and start over, call database.unsafeResetDatabase().");
+    }
+    return NitromelonInitializeResult("schema_needed", std::nullopt);
+  }
+  if (databaseVersion < expected) {
+    return NitromelonInitializeResult("migrations_needed", static_cast<double>(databaseVersion));
+  }
+  consoleLog("Database has newer version (" + std::to_string(databaseVersion) + ") than what the app supports (" +
+             std::to_string(expected) + "). Will reset database.");
+  return NitromelonInitializeResult("schema_needed", std::nullopt);
+}
+
+void HybridNitromelonDatabase::setUpWithSchema(const std::string&, const std::string& schema, double schemaVersion) {
+  try {
+    database().unsafeResetDatabase(schema, static_cast<int>(schemaVersion));
+  } catch (const std::exception& ex) {
+    consoleError("Failed to set up the database correctly - " + std::string(ex.what()));
+    std::abort();
+  }
+  initialized_ = true;
+}
+
+void HybridNitromelonDatabase::setUpWithMigrations(const std::string&, const std::string& migrationSchema,
+                                                   double fromVersion, double toVersion) {
+  try {
+    database().migrate(migrationSchema, static_cast<int>(fromVersion), static_cast<int>(toVersion));
+  } catch (const std::exception& ex) {
+    consoleError("Failed to migrate the database correctly - " + std::string(ex.what()));
+    throw;
+  }
+  initialized_ = true;
+}
+
+std::variant<nitro::NullType, std::string, Row> HybridNitromelonDatabase::find(const std::string& tableName,
+                                                                               const std::string& id) {
+  assert(initialized_);
+  auto result = database().find(tableName, id);
+  if (std::holds_alternative<std::nullptr_t>(result)) {
+    return nitro::null;
+  }
+  if (std::holds_alternative<std::string>(result)) {
+    return std::get<std::string>(result);
+  }
+  return toRow(std::get<SqliteRow>(result));
+}
+
+std::vector<std::variant<std::string, Row>> HybridNitromelonDatabase::query(const std::string& tableName,
+                                                                            const std::string& sql,
+                                                                            const std::vector<Value>& args) {
+  assert(initialized_);
+  auto records = database().query(tableName, sql, toSqliteArgs(args));
+  std::vector<std::variant<std::string, Row>> results;
+  results.reserve(records.size());
+  for (const auto& record : records) {
+    results.push_back(toCachedRecord(record));
+  }
+  return results;
+}
+
+std::vector<std::variant<std::string, std::vector<Value>>>
+HybridNitromelonDatabase::queryAsArray(const std::string& tableName, const std::string& sql,
+                                       const std::vector<Value>& args) {
+  assert(initialized_);
+  auto items = database().queryAsArray(tableName, sql, toSqliteArgs(args));
+  std::vector<std::variant<std::string, std::vector<Value>>> results;
+  results.reserve(items.size());
+  for (const auto& item : items) {
+    if (std::holds_alternative<std::string>(item)) {
+      results.emplace_back(std::get<std::string>(item));
+    } else {
+      const auto& values = std::get<std::vector<SqliteValue>>(item);
+      std::vector<Value> nitroValues;
+      nitroValues.reserve(values.size());
+      for (const auto& value : values) {
+        nitroValues.push_back(toNitroValue(value));
+      }
+      results.emplace_back(std::move(nitroValues));
+    }
+  }
+  return results;
+}
+
+std::vector<std::string> HybridNitromelonDatabase::queryIds(const std::string& sql, const std::vector<Value>& args) {
+  assert(initialized_);
+  return database().queryIds(sql, toSqliteArgs(args));
+}
+
+std::vector<Row> HybridNitromelonDatabase::unsafeQueryRaw(const std::string& sql, const std::vector<Value>& args) {
+  assert(initialized_);
+  auto rows = database().unsafeQueryRaw(sql, toSqliteArgs(args));
+  std::vector<Row> results;
+  results.reserve(rows.size());
+  for (const auto& row : rows) {
+    results.push_back(toRow(row));
+  }
+  return results;
+}
+
+double HybridNitromelonDatabase::count(const std::string& sql, const std::vector<Value>& args) {
+  assert(initialized_);
+  return database().count(sql, toSqliteArgs(args));
+}
+
+void HybridNitromelonDatabase::batch(
+    const std::vector<std::tuple<double, std::variant<nitro::NullType, std::string>, std::string,
+                                 std::vector<std::vector<Value>>>>& operations) {
+  assert(initialized_);
+  std::vector<SqliteBatchOperation> cppOps;
+  cppOps.reserve(operations.size());
+  for (const auto& operation : operations) {
+    SqliteBatchOperation cppOp;
+    cppOp.cacheBehavior = std::get<0>(operation);
+    const auto& table = std::get<1>(operation);
+    if (std::holds_alternative<std::string>(table)) {
+      cppOp.table = std::get<std::string>(table);
+    }
+    cppOp.sql = std::get<2>(operation);
+    for (const auto& args : std::get<3>(operation)) {
+      cppOp.argBatches.push_back(toSqliteArgs(args));
+    }
+    cppOps.push_back(std::move(cppOp));
+  }
+  database().batch(cppOps);
+}
+
+std::vector<std::string> HybridNitromelonDatabase::destroyMatching(const std::string& table, const std::string& sql,
+                                                                    const std::vector<Value>& args, bool permanently,
+                                                                    bool isUnconditional) {
+  assert(initialized_);
+  return database().destroyMatching(table, sql, toSqliteArgs(args), permanently, isUnconditional);
+}
+
+void HybridNitromelonDatabase::batchJSON(const std::string& operations) {
+  assert(initialized_);
+  database().batchJSON(operations);
+}
+
+std::variant<nitro::NullType, std::string> HybridNitromelonDatabase::getLocal(const std::string& key) {
+  assert(initialized_);
+  auto value = database().getLocal(key);
+  if (!value) {
+    return nitro::null;
+  }
+  return *value;
+}
+
+std::unordered_map<std::string, std::string>
+HybridNitromelonDatabase::unsafeLoadFromSync(double jsonId, const NitromelonSyncSchema& schema,
+                                             const std::string& preamble, const std::string& postamble) {
+  assert(initialized_);
+  return database().loadFromSync(static_cast<int>(jsonId), toSyncSchema(schema), preamble, postamble);
+}
+
+void HybridNitromelonDatabase::unsafeExecuteMultiple(const std::string& sql) {
+  assert(initialized_);
+  database().executeMultiple(sql);
+}
+
+void HybridNitromelonDatabase::unsafeResetDatabase(const std::string& schema, double schemaVersion) {
+  assert(initialized_);
+  try {
+    database().unsafeResetDatabase(schema, static_cast<int>(schemaVersion));
+  } catch (const std::exception& ex) {
+    consoleError("Failed to reset database correctly - " + std::string(ex.what()));
+    std::abort();
+  }
+}
+
+void HybridNitromelonDatabase::unsafeClose() {
+  if (db_) {
+    db_->destroy();
+  }
+  initialized_ = false;
+}
+
+} // namespace margelo::nitro::nitromelondb

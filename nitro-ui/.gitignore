@@ -1,0 +1,4 @@
+node_modules/
+nitrogen/generated/
+.build/
+.swiftpm/

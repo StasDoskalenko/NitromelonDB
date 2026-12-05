@@ -1,6 +1,10 @@
 #include "DatabasePlatform.h"
 #import <Foundation/Foundation.h>
+// Also compiled without React Native, by the NitroUI package (nitro-ui/Package.swift)
+#if __has_include(<React/RCTBridge.h>)
 #import <React/RCTBridge.h>
+#define NITROMELON_HAS_RCT_BRIDGE 1
+#endif
 #import <UIKit/UIKit.h>
 #include <mutex>
 #include <stdexcept>
@@ -92,12 +96,18 @@ void deleteSyncJson(int id) {
 }
 
 void onDestroy(std::function<void()> callback) {
+#ifdef NITROMELON_HAS_RCT_BRIDGE
     [NSNotificationCenter.defaultCenter addObserverForName:RCTBridgeWillReloadNotification
                                                     object:nil
                                                      queue:nil
                                                 usingBlock: ^(NSNotification *note) {
         callback();
     }];
+#else
+    // No bridge to reload. When a NitroUI runtime goes away, it releases its HybridObjects, and the
+    // database closes with its HybridNitromelonDatabase.
+    (void)callback;
+#endif
 }
 
 } // namespace platform

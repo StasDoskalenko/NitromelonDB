@@ -18,6 +18,7 @@
   },
   "ignorePaths": [
     "**/node_modules",
+    "nitro-ui",
     "examples",
     "docs-website",
     "native/iosTest",

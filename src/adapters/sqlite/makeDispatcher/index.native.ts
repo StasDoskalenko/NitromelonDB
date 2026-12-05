@@ -107,7 +107,8 @@ class SqliteSyncDispatcher implements SqliteDispatcher {
     let methodName: string = name
     let args = _args
 
-    if (methodName === 'query' && !global.HermesInternal) {
+    // `globalThis`, not React Native's `global` alias: NitroUI's Hermes has only the standard name
+    if (methodName === 'query' && !(globalThis as typeof global).HermesInternal) {
       methodName = 'queryAsArray'
     } else if (
       (methodName === 'query' || methodName === 'unsafeQueryRaw') &&

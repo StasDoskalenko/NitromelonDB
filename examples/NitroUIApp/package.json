@@ -1,0 +1,31 @@
+{
+  "name": "nitromelondb-nitroui-example",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "Modules/*"
+  ],
+  "scripts": {
+    "postinstall": "node scripts/link-local-packages.mjs && nitro-ui prepare",
+    "start": "nitro-ui start",
+    "ios": "nitro-ui ios",
+    "android": "nitro-ui android",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "nitro-ui-core": "0.3.0",
+    "nitro-ui-renderer": "0.3.0",
+    "nitro-ui-navigation": "0.3.0",
+    "nitro-ui-glass": "0.3.0",
+    "nitro-ui-cli": "0.3.0",
+    "react": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "typescript": "7.0.2"
+  },
+  "patchedDependencies": {
+    "nitro-ui-bundler@0.3.0": "patches/nitro-ui-bundler@0.3.0.patch",
+    "nitro-ui-cli@0.3.0": "patches/nitro-ui-cli@0.3.0.patch"
+  }
+}
