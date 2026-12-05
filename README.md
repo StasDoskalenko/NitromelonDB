@@ -117,6 +117,7 @@ Prefer higher-order components? `withObservables` still works. See [Components](
 - **Written in TypeScript**, with strict checking, so the published types match the code.
 - **Decorators, both kinds.** On Expo, model decorators work with no Babel setup at all. Standard (TC39) decorators with `accessor` fields work too, and development builds tell you when decorators compiled but don't work. See [Decorators](https://stasdoskalenko.github.io/NitromelonDB/docs/Advanced/StandardDecorators).
 - **Hooks:** `useQuery`, `useRecord`, `useObservable`, `useWriter`, `useAtomicWriter` and `useDatabaseReady`, next to `withObservables`.
+- **Paginated sync pulls**, opt-in: with `synchronize({ paginatedPulls: true })` and a server that pages, a pull too big for one response comes in pages with a cursor, and an interrupted pull resumes where it stopped. See [paginated pulls](https://stasdoskalenko.github.io/NitromelonDB/docs/Sync/Frontend#paginated-pulls).
 - **Seeding and readiness:** `new Database({ seed })` for initial or demo data tied to schema versions, and `database.readyPromise` / `useDatabaseReady` to gate your UI on setup.
 - **Smaller conveniences:** `database.get(Post)` with a model class, `findAndObserveOrNull(id)`, and raw SQL expressions in `Q.sortBy`.
 - **Observability:** nested writers, stuck readers and writers, and wrong `callWriter` / `callReader` use fail loudly and say where, instead of hanging. See [Observability](https://stasdoskalenko.github.io/NitromelonDB/docs/Advanced/Observability).
@@ -163,7 +164,7 @@ Each folder's README has run instructions.
 
 ## Roadmap
 
-[VACUUM](https://github.com/StasDoskalenko/NitromelonDB/issues/59), [macOS](https://github.com/StasDoskalenko/NitromelonDB/issues/49), [paginated sync](https://github.com/StasDoskalenko/NitromelonDB/issues/50), [more reliable migrations](https://github.com/StasDoskalenko/NitromelonDB/issues/57) and [clearer critical-error handling](https://github.com/StasDoskalenko/NitromelonDB/issues/61).
+[VACUUM](https://github.com/StasDoskalenko/NitromelonDB/issues/59), [macOS](https://github.com/StasDoskalenko/NitromelonDB/issues/49), [more reliable migrations](https://github.com/StasDoskalenko/NitromelonDB/issues/57) and [clearer critical-error handling](https://github.com/StasDoskalenko/NitromelonDB/issues/61).
 
 ## Contributing
 
