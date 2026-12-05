@@ -113,7 +113,7 @@ Prefer higher-order components? `withObservables` still works. See [Components](
 
 **For developers**
 
-- **Encryption, opt-in.** The database file can be encrypted in SQLCipher 4's format (AES-256) on iOS, Android, Windows, Node and Electron: turn on one switch in your app's `package.json`, then give `SQLiteAdapter` a passphrase. Plain databases of existing users can be encrypted in place. Apps that don't turn it on ship no cryptography from NitromelonDB, so their App Store export-compliance answer stays the same. Available from 0.33.0-alpha.0 (`npm i nitromelondb@alpha`). See [Encryption](https://stasdoskalenko.github.io/NitromelonDB/docs/Encryption/Intro).
+- **Encryption, opt-in.** The database file can be encrypted in SQLCipher 4's format (AES-256) on iOS, Android, Windows, Node and Electron: turn on one switch in your app's `package.json`, then give `SQLiteAdapter` a passphrase. Plain databases of existing users can be encrypted in place. Apps that don't turn it on ship no cryptography from NitromelonDB, so their App Store export-compliance answer stays the same. Available from 0.33.0. See [Encryption](https://stasdoskalenko.github.io/NitromelonDB/docs/Encryption/Intro).
 - **Written in TypeScript**, with strict checking, so the published types match the code.
 - **Decorators, both kinds.** On Expo, model decorators work with no Babel setup at all. Standard (TC39) decorators with `accessor` fields work too, and development builds tell you when decorators compiled but don't work. See [Decorators](https://stasdoskalenko.github.io/NitromelonDB/docs/Advanced/StandardDecorators).
 - **Hooks:** `useQuery`, `useRecord`, `useObservable`, `useWriter`, `useAtomicWriter` and `useDatabaseReady`, next to `withObservables`.
@@ -163,7 +163,7 @@ Each folder's README has run instructions.
 
 ## Roadmap
 
-[SQLCipher](https://github.com/StasDoskalenko/NitromelonDB/issues/60) ([encryption](https://stasdoskalenko.github.io/NitromelonDB/docs/Encryption/Intro) works on iOS, Android, Windows, Node and Electron, including encrypting existing databases, with progress events and iOS App Groups), [VACUUM](https://github.com/StasDoskalenko/NitromelonDB/issues/59), [macOS](https://github.com/StasDoskalenko/NitromelonDB/issues/49), [paginated sync](https://github.com/StasDoskalenko/NitromelonDB/issues/50), [more reliable migrations](https://github.com/StasDoskalenko/NitromelonDB/issues/57) and [clearer critical-error handling](https://github.com/StasDoskalenko/NitromelonDB/issues/61).
+[VACUUM](https://github.com/StasDoskalenko/NitromelonDB/issues/59), [macOS](https://github.com/StasDoskalenko/NitromelonDB/issues/49), [paginated sync](https://github.com/StasDoskalenko/NitromelonDB/issues/50), [more reliable migrations](https://github.com/StasDoskalenko/NitromelonDB/issues/57) and [clearer critical-error handling](https://github.com/StasDoskalenko/NitromelonDB/issues/61).
 
 ## Contributing
 
