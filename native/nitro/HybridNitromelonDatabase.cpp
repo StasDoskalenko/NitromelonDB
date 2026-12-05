@@ -335,11 +335,20 @@ HybridNitromelonDatabase::HybridNitromelonDatabase(std::string dbName, bool uses
     : HybridObject(TAG), dbName_(std::move(dbName)), usesExclusiveLocking_(usesExclusiveLocking) {}
 
 ::watermelondb::Database& HybridNitromelonDatabase::database() {
+  if (closed_) {
+    // unsafeClose() is final for this object: never reopen the file behind the caller's back. A new
+    // adapter (a new HybridNitromelonDatabase) for the same name opens it again.
+    throw std::runtime_error("The database \"" + dbName_ +
+                             "\" connection was closed (unsafeCloseConnection). Create a new adapter to open it again.");
+  }
   if (!db_) {
     // Throws if it can't be opened with passphrase_ (wrong key, ...). db_ stays empty then, so the
     // next call tries again and gets the same error: nothing works on a database that didn't open.
-    db_ = std::make_shared<::watermelondb::Database>(nullptr, dbName_, usesExclusiveLocking_, passphrase_,
-                                                     allowUnencrypted_, plaintextHeader_);
+    // atomic_store/atomic_load: the memory alert below reads db_ from another thread, and
+    // unsafeClose() can release it
+    std::atomic_store(&db_, std::make_shared<::watermelondb::Database>(nullptr, dbName_, usesExclusiveLocking_,
+                                                                       passphrase_, allowUnencrypted_,
+                                                                       plaintextHeader_));
     // Not needed after opening: don't keep the key around longer than necessary
     std::fill(passphrase_.begin(), passphrase_.end(), '\0');
     passphrase_.clear();
@@ -374,8 +383,9 @@ HybridNitromelonDatabase::HybridNitromelonDatabase(std::string dbName, bool uses
         // nothing at the SQLite layer: the alert only ever reached JS-side
         // caches, leaving SQLite's own page cache unreclaimed under real
         // memory pressure (iOS's didReceiveMemoryWarningNotification).
-        if (hybridDatabase->db_) {
-          hybridDatabase->db_->releaseMemory();
+        // A copy: unsafeClose() may release db_ meanwhile (releaseMemory() is a no-op once closed)
+        if (auto db = std::atomic_load(&hybridDatabase->db_)) {
+          db->releaseMemory();
         }
         if (hybridDatabase->memoryWarningCallback_) {
           hybridDatabase->memoryWarningCallback_();
@@ -616,11 +626,23 @@ void HybridNitromelonDatabase::unsafeResetDatabase(const std::string& schema, do
   }
 }
 
+// SQLiteAdapter#unsafeCloseConnection(). Closes the SQLite handle and releases this connection:
+// every later call on this object throws (see database()), instead of running on a closed handle.
+// Closing again is a no-op. Another adapter for the same name opens a new connection.
 void HybridNitromelonDatabase::unsafeClose() {
-  if (db_) {
-    db_->destroy();
+  if (closed_) {
+    return;
   }
+  closed_ = true;
   initialized_ = false;
+  // Never opened: don't keep the key around
+  std::fill(passphrase_.begin(), passphrase_.end(), '\0');
+  passphrase_.clear();
+  // A changeEncryptionKey() still running holds its own reference, and destroy() waits for it (the
+  // native mutex). The file is closed once destroy() returns.
+  if (auto db = std::atomic_exchange(&db_, std::shared_ptr<::watermelondb::Database>())) {
+    db->destroy();
+  }
 }
 
 } // namespace margelo::nitro::watermelondb

@@ -161,9 +161,8 @@ export type SqliteDispatcherMethod =
   | 'changeEncryptionKey'
   | 'encryptionProgress'
   | 'hasPlaintextHeader'
-  // Node/Electron only (see sqlite-node/DatabaseBridge). Native (iOS/Android/
-  // Windows Nitro) has no connection lifecycle for JS to manage — the app
-  // process owns it — so this is not implemented there.
+  // Closes the connection. Native (Nitro) runs it as `unsafeClose` (see
+  // makeDispatcher/index.native.ts)
   | 'unsafeCloseConnection'
 
 export interface SqliteDispatcher {

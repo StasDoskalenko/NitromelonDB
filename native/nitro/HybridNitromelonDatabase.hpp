@@ -73,6 +73,8 @@ private:
   std::string dbName_;
   bool usesExclusiveLocking_;
   bool initialized_ = false;
+  // Set by unsafeClose(): no call opens the database again (see database())
+  bool closed_ = false;
   std::shared_ptr<::watermelondb::Database> db_;
   // From setEncryption(), used once to open db_, then cleared
   std::string passphrase_;
