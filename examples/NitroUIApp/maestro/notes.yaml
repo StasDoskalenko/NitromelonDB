@@ -1,0 +1,20 @@
+appId: com.example.nitrouiapp
+---
+- launchApp
+- tapOn: "Delete all"
+- assertVisible: "0 notes in SQLite, no React Native"
+- tapOn: "Add note"
+- assertVisible: "1 notes in SQLite, no React Native"
+- assertVisible: "Note 1"
+- tapOn: "Add 1,000"
+- assertVisible: "1001 notes in SQLite, no React Native"
+- assertVisible: "Note 1001"
+- tapOn: "Note 1001"
+- assertVisible: "1000 notes in SQLite, no React Native"
+- assertNotVisible: "Note 1001"
+- stopApp
+- launchApp
+- assertVisible: "1000 notes in SQLite, no React Native"
+- assertVisible: "Note 1000"
+- tapOn: "Delete all"
+- assertVisible: "0 notes in SQLite, no React Native"

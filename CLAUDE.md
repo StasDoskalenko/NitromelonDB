@@ -7,8 +7,10 @@ NitromelonDB (`nitromelondb`) is a reactive SQLite database for React Native and
 | What                            | Where                       | Run                                                            |
 | ------------------------------- | --------------------------- | -------------------------------------------------------------- |
 | Library (the published package) | git root: `src/`, `native/` | `yarn test` · `yarn build`                                     |
+| NitroUI native module           | `nitro-ui/` (Nitro v1, Bun) | see `nitro-ui/README.md`                                       |
 | iOS/Android example (Expo)      | `examples/NotesApp`         | `cd examples/NotesApp && yarn expo run:ios` (or `run:android`) |
 | Windows example (RNW)           | `examples/NotesApp_windows` | see its `CLAUDE.md`                                            |
+| NitroUI example (experimental)  | `examples/NitroUIApp`       | `cd examples/NitroUIApp && bun install && bun run start`       |
 | Sync server (e2e, benchmarks)   | `examples/sync-server`      | `yarn start:notes-app`                                         |
 
 Each example is its own package with its own `CLAUDE.md`. `cd` there first.

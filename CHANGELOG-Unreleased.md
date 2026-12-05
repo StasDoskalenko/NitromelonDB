@@ -6,7 +6,11 @@
 
 ### New features
 
+- Experimental: NitroUI support (React without React Native), iOS only ([#285](https://github.com/StasDoskalenko/NitromelonDB/issues/285)). The new `nitro-ui/` package (`nitromelondb-nitro-ui`, not yet published) is NitromelonDB's native module for Nitro v1's `bare` environment: a Nitro v1 spec and HybridObjects over the same C++ engine (`native/shared`), a SwiftPM `Package.swift`, and a Rolldown plugin that lets NitroUI's bundler load the unchanged library. `examples/NitroUIApp` creates, batch-inserts, observes, and deletes notes on the iOS simulator. React Native builds are unaffected
+
 ### Fixes
+
+- The native SQLite dispatcher checks for Hermes with `globalThis.HermesInternal` instead of React Native's `global` alias, so it also runs on Hermes hosts without `global` (NitroUI). It threw `ReferenceError: Property 'global' doesn't exist` on the first query there
 
 ### Performance
 

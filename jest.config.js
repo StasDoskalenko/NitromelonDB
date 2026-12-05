@@ -12,7 +12,7 @@ module.exports = {
   transform: {
     '^.+\\.[jt]sx?$': 'babel-jest',
   },
-  modulePathIgnorePatterns: ['<rootDir>/dist', '<rootDir>/dev', '<rootDir>/examples'],
+  modulePathIgnorePatterns: ['<rootDir>/dist', '<rootDir>/dev', '<rootDir>/examples', '<rootDir>/nitro-ui'],
   // End-to-end sync tests need a running server: yarn test:sync-e2e
   testPathIgnorePatterns: ['/node_modules/', '<rootDir>/src/sync/__tests__/e2e/'],
   // collectCoverage: true,
