@@ -7971,5 +7971,26 @@
         "stress": 5
       }
     }
+  },
+  {
+    "sha": "4943f0ca5f71e9ef3654d4396afcc91ed177c947",
+    "date": "2026-12-05T01:04:07.210Z",
+    "prNumber": 282,
+    "subject": "docs(plan): bring the e2e coverage plan up to date with master (#282)",
+    "android": {
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 20.9,
+      "ram": 180,
+      "fps": 54.8
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 20.6,
+      "ram": 180,
+      "fps": 54.9
+    }
   }
 ]
