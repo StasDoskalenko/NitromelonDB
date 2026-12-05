@@ -8,7 +8,7 @@
 
 ### Fixes
 
-- [SQLite] `adapter.unsafeCloseConnection()` now closes the connection on React Native (the Nitro dispatcher). It used to fail with "Cannot run database method unsafeCloseConnection because database failed to open" (the native method is `unsafeClose`) and left the connection open, so encrypting the same database in place from another adapter later failed with `rekey_failed` ("Couldn't leave WAL mode"). As on Node, calls on a closed adapter fail and closing it again does nothing
+- [SQLite] `adapter.unsafeCloseConnection()` now closes the connection on React Native (the Nitro dispatcher). It used to fail with "Cannot run database method unsafeCloseConnection because database failed to open" (the native method is `unsafeClose`) and left the connection open, so encrypting the same database in place from another adapter later failed with `rekey_failed` ("Couldn't leave WAL mode"). As on Node, calls on a closed adapter fail and closing it again does nothing (#287, thanks [@nova28](https://github.com/nova28) for your first contribution!)
 
 ### Performance
 
