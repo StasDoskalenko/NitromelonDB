@@ -90,7 +90,10 @@ export function failedSetUpTests(it) {
   const isNitro = (platform) =>
     platform === 'ios' || platform === 'android' || platform === 'windows'
   const expectCode = (error, platform, code) => {
-    expect(error).toBeInstanceOf(Error)
+    // Not toBeInstanceOf(Error): on Node, better-sqlite3's native addon is loaded once per Jest
+    // worker and keeps throwing the SqliteError class of the first test file that loaded it, which
+    // extends that file's Error, not this one's. This still rejects null and non-errors
+    expect(Object.prototype.toString.call(error)).toBe('[object Error]')
     // Only native (Nitro) errors carry a code
     if (isNitro(platform)) {
       expect(error.code).toBe(code)
