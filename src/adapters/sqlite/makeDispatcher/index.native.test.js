@@ -14,7 +14,7 @@ jest.mock('../../../nitro/index', () => ({
   },
 }))
 
-import { makeDispatcher } from './index.native'
+import { makeDispatcher, withErrorCode } from './index.native'
 
 const options = {
   usesExclusiveLocking: false,
@@ -63,5 +63,38 @@ describe('Nitro dispatcher', () => {
     const counted = jest.fn()
     dispatcher.call('count', ['select count(*) as count from tasks', []], counted)
     expect(counted).toHaveBeenCalledWith({ value: 3 })
+  })
+})
+
+describe('withErrorCode', () => {
+  it.each(['database_full', 'database_busy', 'database_io', 'database_corrupt', 'database_error'])(
+    'puts a %s set-up error code on error.code',
+    (code) => {
+      // What Nitro passes on from HybridNitromelonDatabase::setUpWithSchema
+      const error = new Error(
+        `HybridNitromelonDatabase.setUpWithSchema(...): [${code}] Failed to set up the database correctly - Failed to execute statements - sqlite error 13 (database or disk is full)`,
+      )
+      expect(withErrorCode(error)).toBe(error)
+      expect(error.code).toBe(code)
+    },
+  )
+
+  it('still reads encryption codes, and leaves other errors alone', () => {
+    const encryption = withErrorCode(new Error('[encryption_key_invalid] wrong key'))
+    expect(encryption.code).toBe('encryption_key_invalid')
+    const other = withErrorCode(new Error('[something_else] no such table: tasks'))
+    expect(other.code).toBe(undefined)
+  })
+
+  it('sets error.code when a native set-up call throws', () => {
+    const dispatcher = makeDispatcher('nitro', 1, 'test', options)
+    mockDb.setUpWithSchema = jest.fn(() => {
+      throw new Error(
+        '[database_busy] Failed to set up the database correctly - database is locked',
+      )
+    })
+    const setUp = jest.fn()
+    dispatcher.call('setUpWithSchema', ['test', 'create table x (id);', 1], setUp)
+    expect(setUp.mock.calls[0][0].error.code).toBe('database_busy')
   })
 })

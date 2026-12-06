@@ -1453,7 +1453,6 @@
 		46EB2E0000FEF0 /* Database-sqlite.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 46EB2E00000E30 /* Database-sqlite.cpp */; settings = {COMPILER_FLAGS = "-Os  -DRCT_NEW_ARCH_ENABLED=1"; }; };
 		46EB2E0000FF00 /* Database-turboSync.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 46EB2E00000E40 /* Database-turboSync.cpp */; settings = {COMPILER_FLAGS = "-Os  -DRCT_NEW_ARCH_ENABLED=1"; }; };
 		46EB2E0000FF10 /* Database.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 46EB2E00000E50 /* Database.cpp */; settings = {COMPILER_FLAGS = "-Os  -DRCT_NEW_ARCH_ENABLED=1"; }; };
-		46EB2E0000FF20 /* DatabaseBridge.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 46EB2E00000E70 /* DatabaseBridge.cpp */; settings = {COMPILER_FLAGS = "-Os  -DRCT_NEW_ARCH_ENABLED=1"; }; };
 		46EB2E0000FF30 /* Sqlite.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 46EB2E00000EA0 /* Sqlite.cpp */; settings = {COMPILER_FLAGS = "-Os  -DRCT_NEW_ARCH_ENABLED=1"; }; };
 		46EB2E0000FF40 /* HybridNitromelon.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 46EB2E00000ED0 /* HybridNitromelon.cpp */; settings = {COMPILER_FLAGS = "-Os  -DRCT_NEW_ARCH_ENABLED=1"; }; };
 		46EB2E0000FF50 /* HybridNitromelonDatabase.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 46EB2E00000EF0 /* HybridNitromelonDatabase.cpp */; settings = {COMPILER_FLAGS = "-Os  -DRCT_NEW_ARCH_ENABLED=1"; }; };
@@ -7356,7 +7355,6 @@
 		46EB2E00000E40 /* Database-turboSync.cpp */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.cpp; path = "Database-turboSync.cpp"; sourceTree = "<group>"; };
 		46EB2E00000E50 /* Database.cpp */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.cpp; path = Database.cpp; sourceTree = "<group>"; };
 		46EB2E00000E60 /* Database.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = Database.h; sourceTree = "<group>"; };
-		46EB2E00000E70 /* DatabaseBridge.cpp */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.cpp; path = DatabaseBridge.cpp; sourceTree = "<group>"; };
 		46EB2E00000E80 /* DatabasePlatform.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = DatabasePlatform.h; sourceTree = "<group>"; };
 		46EB2E00000E90 /* JSIHelpers.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = JSIHelpers.h; sourceTree = "<group>"; };
 		46EB2E00000EA0 /* Sqlite.cpp */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.cpp; path = Sqlite.cpp; sourceTree = "<group>"; };
@@ -15390,7 +15388,6 @@
 				46EB2E00000E20 /* Database-query.cpp */,
 				46EB2E00000E30 /* Database-sqlite.cpp */,
 				46EB2E00000E40 /* Database-turboSync.cpp */,
-				46EB2E00000E70 /* DatabaseBridge.cpp */,
 				46EB2E00000E80 /* DatabasePlatform.h */,
 				46EB2E00000E90 /* JSIHelpers.h */,
 				46EB2E00000EA0 /* Sqlite.cpp */,
@@ -19481,7 +19478,6 @@
 				46EB2E0000FEE0 /* Database-query.cpp in Sources */,
 				46EB2E0000FEF0 /* Database-sqlite.cpp in Sources */,
 				46EB2E0000FF00 /* Database-turboSync.cpp in Sources */,
-				46EB2E0000FF20 /* DatabaseBridge.cpp in Sources */,
 				46EB2E0000FEB0 /* DatabasePlatformIOS.mm in Sources */,
 				46EB2E0000FF40 /* HybridNitromelon.cpp in Sources */,
 				46EB2E0000FF50 /* HybridNitromelonDatabase.cpp in Sources */,

@@ -163,11 +163,26 @@ void Database::unsafeResetDatabase(const std::string &schema, int schemaVersion)
     if (sqlite3_db_config(db_->sqlite, SQLITE_DBCONFIG_RESET_DATABASE, 1, 0) != SQLITE_OK) {
         throwSqliteError("Failed to enable reset database mode");
     }
-    // NOTE: We can't VACUUM in a transaction
-    executeMultiple("vacuum");
+    {
+        // Reset mode must not outlive this VACUUM: if it throws, any later VACUUM on this
+        // connection would wipe the database
+        struct ResetModeOff {
+            sqlite3 *sqlite;
+            bool done = false;
+            ~ResetModeOff() {
+                if (!done) {
+                    sqlite3_db_config(sqlite, SQLITE_DBCONFIG_RESET_DATABASE, 0, 0);
+                }
+            }
+        } resetModeOff{db_->sqlite};
 
-    if (sqlite3_db_config(db_->sqlite, SQLITE_DBCONFIG_RESET_DATABASE, 0, 0) != SQLITE_OK) {
-        throwSqliteError("Failed to disable reset database mode");
+        // NOTE: We can't VACUUM in a transaction
+        executeMultiple("vacuum");
+
+        resetModeOff.done = true;
+        if (sqlite3_db_config(db_->sqlite, SQLITE_DBCONFIG_RESET_DATABASE, 0, 0) != SQLITE_OK) {
+            throwSqliteError("Failed to disable reset database mode");
+        }
     }
 
     beginTransaction();

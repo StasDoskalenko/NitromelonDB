@@ -8,8 +8,12 @@
 
 ### Fixes
 
+- [SQLite] Native (iOS/Android/Windows Nitro): an SQLite error while setting up a new database or in `unsafeResetDatabase()` no longer crashes the app (`std::abort()`), which could happen on every launch while the cause lasted (a full disk on first launch, a lock held by another connection). The error now reaches JS, so `onSetUpError` runs, and has an `error.code`: `database_full`, `database_busy`, `database_io`, `database_corrupt`, or `database_error` for anything else. The message keeps the SQLite extended error code. A failed reset also switches SQLite's reset mode back off, so a later `VACUUM` on that connection can't wipe the database, and `database.unsafeResetDatabase()` puts the adapter back when the reset fails, instead of leaving the database unusable for the rest of the process. Native, so rebuild the app (#61)
+
 ### Performance
 
 ### Changes
 
 ### Internal
+
+- Removed `native/shared/DatabaseBridge.cpp`, the old-bridge JSI installer. Its body only compiled on Windows, and the Windows project doesn't build it (Windows installs through Nitro), so nothing used it
