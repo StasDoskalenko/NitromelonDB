@@ -5,8 +5,6 @@ import ReactAppDependencyProvider
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
-    var window: UIWindow?
-
     var reactNativeDelegate: ReactNativeDelegate?
     var reactNativeFactory: RCTReactNativeFactory?
 
@@ -25,14 +23,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         reactNativeDelegate = delegate
         reactNativeFactory = factory
 
-        window = UIWindow(frame: UIScreen.main.bounds)
-
-        factory.startReactNative(
-            withModuleName: "watermelonTest",
-            in: window,
-            launchOptions: launchOptions
-        )
-
+        // The window and React Native are started in SceneDelegate
         return true
     }
 
