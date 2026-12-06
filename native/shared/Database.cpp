@@ -179,16 +179,14 @@ void Database::unsafeResetDatabase(const std::string &schema, int schemaVersion)
         // NOTE: We can't VACUUM in a transaction
         executeMultiple("vacuum");
 
-        resetModeOff.done = true;
         if (sqlite3_db_config(db_->sqlite, SQLITE_DBCONFIG_RESET_DATABASE, 0, 0) != SQLITE_OK) {
             throwSqliteError("Failed to disable reset database mode");
         }
+        resetModeOff.done = true;
     }
 
     beginTransaction();
     try {
-        cachedRecords_ = {};
-
         // Reinitialize schema
         executeMultiple(schema);
         setUserVersion(schemaVersion);
@@ -198,6 +196,9 @@ void Database::unsafeResetDatabase(const std::string &schema, int schemaVersion)
         rollback();
         throw;
     }
+    // Only once the reset succeeded: after a failed one JS keeps its record caches, and the two
+    // must stay in step (see Database.unsafeResetDatabase in src/Database/index.ts)
+    cachedRecords_ = {};
     fitStatementCacheToSchemaLocked();
 }
 

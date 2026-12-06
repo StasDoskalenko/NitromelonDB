@@ -901,6 +901,12 @@ export default class SQLiteAdapter implements DatabaseAdapter {
       'unsafeResetDatabase',
       [this._encodedSchema(), this.schema.version],
       (result) => {
+        if (result.error) {
+          // The native reset isn't one transaction (VACUUM empties the file first), so a failed one
+          // can leave a database without tables. Treat it like a failed set-up: other calls fail
+          // with this error, and the next reset sets the database up from scratch
+          this._setUpError = result.error
+        }
         if (result.value) {
           logger.log('[SQLite] Database is now reset')
         }

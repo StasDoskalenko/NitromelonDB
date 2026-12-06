@@ -932,7 +932,7 @@ export default class Database {
       } catch (error) {
         // Put the adapter back, or every later call would hit ErrorAdapter for the rest of the
         // process. Keep the record caches: the adapter's own record of what it already sent is
-        // only cleared by a reset that got far enough, and they must stay in step. The reset may
+        // only cleared by a reset that succeeds, and they must stay in step. The reset may
         // have emptied the database, so count it as a reset (an in-flight sync aborts) and refetch
         // whatever is still subscribed.
         this._resetCount += 1
