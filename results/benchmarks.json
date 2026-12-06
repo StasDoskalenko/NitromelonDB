@@ -8576,5 +8576,26 @@
       "ram": 181,
       "fps": 53.4
     }
+  },
+  {
+    "sha": "1540b239be882f22790fcb37f2d869508230bdae",
+    "date": "2026-12-06T04:05:37.052Z",
+    "prNumber": 290,
+    "subject": "fix(native): refuse calls on a closed database, and close it safely from the memory-warning thread (#290)",
+    "android": {
+      "iterationCount": 5,
+      "score": 95,
+      "cpu": 27.4,
+      "ram": 178,
+      "fps": 54.6
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 95,
+      "cpu": 27.3,
+      "ram": 179,
+      "fps": 54.5
+    }
   }
 ]
