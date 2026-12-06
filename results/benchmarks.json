@@ -8865,5 +8865,26 @@
         "stress": 5
       }
     }
+  },
+  {
+    "sha": "e974760f085efce4f50ec936d0aa0ab1f8310ad3",
+    "date": "2026-12-06T05:06:46.986Z",
+    "prNumber": 289,
+    "subject": "docs(changelog): credit @nova28 for the unsafeCloseConnection fix (#287) (#289)",
+    "android": {
+      "iterationCount": 5,
+      "score": 94,
+      "cpu": 30.5,
+      "ram": 177,
+      "fps": 53.4
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 94,
+      "cpu": 31.3,
+      "ram": 177,
+      "fps": 53.2
+    }
   }
 ]
