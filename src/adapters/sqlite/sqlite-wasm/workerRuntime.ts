@@ -231,6 +231,12 @@ async function dispatch(request: WorkerRequest): Promise<unknown> {
     return undefined
   }
 
+  // As on Node and native, closing again does nothing. So does closing after initialize failed,
+  // which already released the connection
+  if (method === 'unsafeCloseConnection' && !connections.has(tag)) {
+    return undefined
+  }
+
   const runtime = await getRuntime(request.wasmUrl)
   const connection = connectionFor(tag)
   const { driver, databaseKey: connectionKey } = connection
