@@ -664,7 +664,7 @@ std::shared_ptr<AnyMap> HybridNitromelonDatabase::unsafeLoadFromSync(double json
 
 void HybridNitromelonDatabase::unsafeExecuteMultiple(const std::string& sql) {
   assert(initialized_);
-  database().executeMultipleLocked(sql);
+  database().lockAndExecuteMultiple(sql);
 }
 
 void HybridNitromelonDatabase::unsafeResetDatabase(const std::string& schema, double schemaVersion) {

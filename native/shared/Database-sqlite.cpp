@@ -218,7 +218,7 @@ bool Database::getNextRowOrTrue(sqlite3_stmt *stmt) {
     return false;
 }
 
-void Database::executeMultipleLocked(const std::string &sql) {
+void Database::lockAndExecuteMultiple(const std::string &sql) {
     const std::lock_guard<std::mutex> lock(mutex_);
     executeMultiple(sql);
 }

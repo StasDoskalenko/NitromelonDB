@@ -105,7 +105,7 @@ public:
     jsi::Value getLocal(jsi::String &key);
     void executeMultiple(std::string sql);
     // executeMultiple() for callers outside Database: takes mutex_
-    void executeMultipleLocked(const std::string &sql);
+    void lockAndExecuteMultiple(const std::string &sql);
     // SQLiteAdapter's storeWholeNumbersAsIntegers: bind whole numbers as INTEGER instead of REAL
     void setStoreWholeNumbersAsIntegers(bool enabled) { storeWholeNumbersAsIntegers_ = enabled; }
 

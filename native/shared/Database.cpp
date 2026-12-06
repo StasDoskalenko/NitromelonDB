@@ -75,7 +75,8 @@ Database::~Database() {
 
 void Database::releaseMemory() {
     const std::lock_guard<std::mutex> lock(mutex_);
-    if (isDestroyed_ || !db_) {
+    // A failed re-key can leave the connection closed (null handle) without destroy()
+    if (isDestroyed_ || !db_ || !db_->sqlite) {
         return;
     }
     // NOTE: sqlite3_db_release_memory's return value is a status code

@@ -88,10 +88,12 @@ void SqliteDb::destroy() {
     }
     std::fill(passphrase_.begin(), passphrase_.end(), '\0');
     passphrase_.clear();
-    consoleLog("Closing database...");
-
     isDestroyed_ = true;
-    assert(sqlite != nullptr);
+    // Already closed: a re-key whose reopen failed leaves a null handle (never pass it to SQLite)
+    if (sqlite == nullptr) {
+        return;
+    }
+    consoleLog("Closing database...");
 
     // Find and finalize all prepared statements
     sqlite3_stmt *stmt;
