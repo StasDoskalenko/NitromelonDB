@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/templates/PromiseType.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/templates/PromiseType.hpp

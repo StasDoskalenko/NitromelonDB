@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/ios/utils/AnyMapUtils.hpp
+../../../../../../node_modules/react-native-nitro-modules/apple/core/utils/AnyMapUtils.hpp

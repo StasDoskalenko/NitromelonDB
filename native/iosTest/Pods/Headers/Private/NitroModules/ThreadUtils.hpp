@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/platform/ThreadUtils.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/platform/ThreadUtils.hpp

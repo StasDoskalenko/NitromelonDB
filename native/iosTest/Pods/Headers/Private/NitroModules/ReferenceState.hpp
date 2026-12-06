@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/utils/ReferenceState.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/utils/ReferenceState.hpp

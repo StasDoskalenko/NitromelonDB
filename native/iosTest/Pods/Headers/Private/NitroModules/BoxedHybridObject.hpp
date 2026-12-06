@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/core/BoxedHybridObject.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/core/BoxedHybridObject.hpp

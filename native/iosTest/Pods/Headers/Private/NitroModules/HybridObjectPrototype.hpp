@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/prototype/HybridObjectPrototype.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/prototype/HybridObjectPrototype.hpp

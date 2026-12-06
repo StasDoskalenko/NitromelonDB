@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/utils/WeakReference.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/utils/WeakReference.hpp

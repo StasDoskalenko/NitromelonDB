@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/templates/IsFunctionProp.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/templates/IsFunctionProp.hpp

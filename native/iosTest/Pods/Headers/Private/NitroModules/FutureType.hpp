@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/templates/FutureType.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/templates/FutureType.hpp

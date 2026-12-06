@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/templates/IsSharedPtrTo.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/templates/IsSharedPtrTo.hpp

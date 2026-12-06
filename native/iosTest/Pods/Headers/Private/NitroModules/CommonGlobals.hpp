@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/utils/CommonGlobals.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/utils/CommonGlobals.hpp
