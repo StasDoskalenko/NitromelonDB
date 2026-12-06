@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -73,7 +74,12 @@ private:
   std::string dbName_;
   bool usesExclusiveLocking_;
   bool initialized_ = false;
+  // Set by unsafeClose(): no call opens the database again (see database())
+  bool closed_ = false;
   std::shared_ptr<::watermelondb::Database> db_;
+  // Guards db_ against the memory alert, which reads it from another thread while database() can
+  // set it and unsafeClose() can release it. Everything else touches db_ on the JS thread.
+  std::mutex dbMutex_;
   // From setEncryption(), used once to open db_, then cleared
   std::string passphrase_;
   bool allowUnencrypted_ = false;
