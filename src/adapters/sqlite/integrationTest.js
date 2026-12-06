@@ -1,10 +1,11 @@
-import { Platform } from 'react-native'
+import { NativeModules, Platform } from 'react-native'
 import SQLiteAdapter from './index'
-import { testSchema } from '../__tests__/helpers'
+import { taskQuery, testSchema } from '../__tests__/helpers'
 import commonTests from '../__tests__/commonTests'
 import sqliteTests from '../__tests__/sqliteTests'
 import { invariant } from '../../utils/common'
 import DatabaseAdapterCompat from '../compat'
+import { toPromise } from '../../utils/fp/Result'
 
 const SQLiteAdapterTest = (spec) => {
   const isWeb = Platform.OS === 'web'
@@ -100,6 +101,59 @@ const SQLiteAdapterTest = (spec) => {
           )
         })
       })
+
+      // A runtime teardown (platform::onDestroy) closes the file under the adapter's feet. Every
+      // later call must fail with an error, not reach the closed SQLite handle. Android's test app
+      // can fire the teardown listeners (native/androidTest BridgeTestReporter).
+      const simulateRuntimeDestroy = NativeModules.BridgeTestReporter?.simulateRuntimeDestroy
+      if (!isWeb && simulateRuntimeDestroy) {
+        spec.it('refuses calls after a runtime teardown closed the database', async () => {
+          const dbName = `runtime-teardown-${Math.random().toString(36).slice(2)}`
+          const underlying = new SQLiteAdapter({ schema: testSchema, dbName, ...options })
+          const adapter = new DatabaseAdapterCompat(underlying)
+          await adapter.batch([['create', 'tasks', { id: 't1', text1: 'before teardown' }]])
+          await adapter.setLocal('key', 'value')
+          expect(await adapter.count(taskQuery())).toBe(1)
+
+          // Closes every database registered for teardown, this one included
+          simulateRuntimeDestroy()
+
+          const expectClosed = async (name, call) => {
+            let error = null
+            try {
+              await call()
+            } catch (e) {
+              error = e
+            }
+            invariant(error, `${name} after a runtime teardown should fail`)
+            expect(String(error.message).includes('the React Native runtime was torn down')).toBe(
+              true,
+            )
+          }
+          await expectClosed('count', () => adapter.count(taskQuery()))
+          await expectClosed('find', () => adapter.find('tasks', 't1'))
+          await expectClosed('query', () => adapter.query(taskQuery()))
+          await expectClosed('getLocal', () => adapter.getLocal('key'))
+          await expectClosed('batch', () =>
+            adapter.batch([['create', 'tasks', { id: 't2', text1: 'after teardown' }]]),
+          )
+          await expectClosed('unsafeExecute', () =>
+            adapter.unsafeExecute({ sqlString: 'select 1' }),
+          )
+          await expectClosed('unsafeResetDatabase', () => adapter.unsafeResetDatabase())
+
+          // Closing it as well is fine, and a new adapter opens the file again with its data
+          await toPromise((callback) => underlying.unsafeCloseConnection(callback))
+          const reopened = new SQLiteAdapter({ schema: testSchema, dbName, ...options })
+          try {
+            const reopenedAdapter = new DatabaseAdapterCompat(reopened)
+            expect(await reopenedAdapter.count(taskQuery())).toBe(1)
+            expect(await reopenedAdapter.getLocal('key')).toBe('value')
+          } finally {
+            await toPromise((callback) => reopened.unsafeCloseConnection(callback))
+          }
+        })
+      }
 
       if (onlyTestCases.length) {
         spec.it('BROKEN SETUP', async () => {

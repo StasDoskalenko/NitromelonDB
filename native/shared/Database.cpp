@@ -84,8 +84,8 @@ void Database::releaseMemory() {
     // this log can only say the call was made, not its effect.
     consoleLog("Releasing SQLite's internal memory (page cache, prepared statements) due to a memory-pressure signal");
     // Cached prepared statements hold memory too, and are cheap to prepare again. Safe here: every
-    // use of a cached statement happens under mutex_, which we hold, so none is in use (the one
-    // unlocked caller, getUserVersion(), doesn't use the cache). The capacity stays.
+    // use of a cached statement happens under mutex_, which we hold, so none is in use. The capacity
+    // stays.
     cachedStatements_.clear();
     sqlite3_db_release_memory(db_->sqlite);
 }
@@ -160,7 +160,7 @@ void Database::unsafeResetDatabase(const std::string &schema, int schemaVersion)
     // They seem to be enabling "defensive" config. So we use another obscure method to clear the database
     // https://www.sqlite.org/c3ref/c_dbconfig_defensive.html#sqlitedbconfigresetdatabase
 
-    if (sqlite3_db_config(db_->sqlite, SQLITE_DBCONFIG_RESET_DATABASE, 1, 0) != SQLITE_OK) {
+    if (sqlite3_db_config(openSqlite(), SQLITE_DBCONFIG_RESET_DATABASE, 1, 0) != SQLITE_OK) {
         throwSqliteError("Failed to enable reset database mode");
     }
     {
@@ -174,12 +174,12 @@ void Database::unsafeResetDatabase(const std::string &schema, int schemaVersion)
                     sqlite3_db_config(sqlite, SQLITE_DBCONFIG_RESET_DATABASE, 0, 0);
                 }
             }
-        } resetModeOff{db_->sqlite};
+        } resetModeOff{openSqlite()};
 
         // NOTE: We can't VACUUM in a transaction
         executeMultiple("vacuum");
 
-        if (sqlite3_db_config(db_->sqlite, SQLITE_DBCONFIG_RESET_DATABASE, 0, 0) != SQLITE_OK) {
+        if (sqlite3_db_config(openSqlite(), SQLITE_DBCONFIG_RESET_DATABASE, 0, 0) != SQLITE_OK) {
             throwSqliteError("Failed to disable reset database mode");
         }
         resetModeOff.done = true;
@@ -211,7 +211,7 @@ void Database::migrate(const std::string &migrationSql, int fromVersion, int toV
 
     beginTransaction();
     try {
-        assert(getUserVersion() == fromVersion && "Incompatible migration set");
+        assert(getUserVersionLocked() == fromVersion && "Incompatible migration set");
 
         executeMultiple(migrationSql);
         setUserVersion(toVersion);

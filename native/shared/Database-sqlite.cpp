@@ -17,7 +17,7 @@ sqlite3_stmt* Database::prepareQuery(std::string sql) {
     sqlite3_stmt *statement = cachedStatements_.get(sql);
 
     if (statement == nullptr) {
-        int resultPrepare = sqlite3_prepare_v2(db_->sqlite, sql.c_str(), -1, &statement, nullptr);
+        int resultPrepare = sqlite3_prepare_v2(openSqlite(), sql.c_str(), -1, &statement, nullptr);
 
         if (resultPrepare != SQLITE_OK) {
             sqlite3_finalize(statement);
@@ -218,9 +218,14 @@ bool Database::getNextRowOrTrue(sqlite3_stmt *stmt) {
     return false;
 }
 
+void Database::executeMultipleLocked(const std::string &sql) {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    executeMultiple(sql);
+}
+
 void Database::executeMultiple(std::string sql) {
     char *errmsg = nullptr;
-    int resultExec = sqlite3_exec(db_->sqlite, sql.c_str(), nullptr, nullptr, &errmsg);
+    int resultExec = sqlite3_exec(openSqlite(), sql.c_str(), nullptr, nullptr, &errmsg);
 
     if (errmsg) {
         std::string message(errmsg);
@@ -369,12 +374,22 @@ void Database::rollback() {
     }
 }
 
-// A one-off statement, not from cachedStatements_: initialize() calls this without holding mutex_,
-// and releaseMemory() may clear the cache from another thread at any time (it only guarantees
-// that cached statements aren't in use under mutex_)
+sqlite3 *Database::openSqlite() {
+    if (isDestroyed_ || !db_ || !db_->sqlite) {
+        throw DatabaseClosedError("The database connection is closed");
+    }
+    return db_->sqlite;
+}
+
 int Database::getUserVersion() {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    return getUserVersionLocked();
+}
+
+// A one-off statement, not from cachedStatements_ (migrate() checks the version with it too)
+int Database::getUserVersionLocked() {
     sqlite3_stmt *statement = nullptr;
-    if (sqlite3_prepare_v2(db_->sqlite, "pragma user_version", -1, &statement, nullptr) != SQLITE_OK) {
+    if (sqlite3_prepare_v2(openSqlite(), "pragma user_version", -1, &statement, nullptr) != SQLITE_OK) {
         sqlite3_finalize(statement);
         throwSqliteError("Failed to prepare query statement");
     }
@@ -390,13 +405,14 @@ int Database::getUserVersion() {
     return version;
 }
 
-// Same as getUserVersion(): a one-off statement, safe without mutex_. Must match USER_OBJECTS_QUERY in
+// A one-off statement, like getUserVersion(). Must match USER_OBJECTS_QUERY in
 // src/adapters/sqlite/tablesWithoutVersion.ts
 bool Database::hasUserObjects() {
+    const std::lock_guard<std::mutex> lock(mutex_);
     sqlite3_stmt *statement = nullptr;
     const char *sql = "select 1 from sqlite_master where name not like 'sqlite\\_%' escape '\\' "
                       "and name != 'android_metadata' limit 1";
-    if (sqlite3_prepare_v2(db_->sqlite, sql, -1, &statement, nullptr) != SQLITE_OK) {
+    if (sqlite3_prepare_v2(openSqlite(), sql, -1, &statement, nullptr) != SQLITE_OK) {
         sqlite3_finalize(statement);
         throwSqliteError("Failed to prepare query statement");
     }

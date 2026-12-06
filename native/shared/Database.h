@@ -58,6 +58,13 @@ struct SqliteBatchOperation {
     std::vector<std::vector<SqliteValue>> argBatches;
 };
 
+// A call on a database whose connection is closed (unsafeCloseConnection, or a runtime teardown).
+// The database is fine; this object can't use it anymore.
+class DatabaseClosedError : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
 class Database : public jsi::HostObject {
 public:
     // `passphrase` empty: not encrypted. Throws encryption::EncryptionError (see SqliteEncryption.h)
@@ -97,6 +104,8 @@ public:
     void unsafeResetDatabase(jsi::String &schema, int schemaVersion);
     jsi::Value getLocal(jsi::String &key);
     void executeMultiple(std::string sql);
+    // executeMultiple() for callers outside Database: takes mutex_
+    void executeMultipleLocked(const std::string &sql);
     // SQLiteAdapter's storeWholeNumbersAsIntegers: bind whole numbers as INTEGER instead of REAL
     void setStoreWholeNumbersAsIntegers(bool enabled) { storeWholeNumbersAsIntegers_ = enabled; }
 
@@ -129,6 +138,7 @@ public:
     // is. Doesn't wait for it (no mutex_), so JS can poll it meanwhile. See encryption::RekeyProgress.
     double encryptionProgress() const;
 
+    // Both take mutex_: a runtime teardown may close the database from another thread meanwhile
     int getUserVersion();
     // Whether the database has any tables, indexes, views or triggers of its own (not SQLite's)
     bool hasUserObjects();
@@ -146,6 +156,12 @@ private:
     encryption::RekeyProgress rekeyProgress_;
     StatementCache cachedStatements_; // bounded, LRU-evicting -- see StatementCache.h
     std::unordered_set<std::string> cachedRecords_;
+
+    // The open connection. Throws once destroy() closed it: the HybridObject can still point at a
+    // Database that a runtime teardown destroyed (platform::onDestroy), and a closed handle must
+    // never reach SQLite. Call with mutex_ held.
+    sqlite3 *openSqlite();
+    int getUserVersionLocked();
 
     jsi::Runtime &getRt();
     jsi::JSError dbError(std::string description);

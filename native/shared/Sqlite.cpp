@@ -111,6 +111,8 @@ void SqliteDb::destroy() {
         // only leaking memory/resources
         consoleError("Failed to close sqlite database - " + std::string(sqlite3_errmsg(sqlite)));
     }
+    // Nothing may use the handle once it's closed: Database refuses calls on a null one
+    sqlite = nullptr;
 
     consoleLog("Database closed.");
 }
