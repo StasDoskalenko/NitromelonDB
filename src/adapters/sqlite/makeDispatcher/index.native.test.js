@@ -64,4 +64,15 @@ describe('Nitro dispatcher', () => {
     dispatcher.call('count', ['select count(*) as count from tasks', []], counted)
     expect(counted).toHaveBeenCalledWith({ value: 3 })
   })
+
+  it('reports a native method the app lacks as a stale native build, not a failed open', () => {
+    const dispatcher = makeDispatcher('nitro', 1, 'test', options)
+    const callback = jest.fn()
+    dispatcher.call('someFutureMethod', [], callback)
+    const { error } = callback.mock.calls[0][0]
+    expect(error.code).toBe('native_method_missing')
+    expect(error.message).toContain('the native build has no method someFutureMethod')
+    expect(error.message).toContain('Rebuild')
+    expect(error.message).not.toContain('failed to open')
+  })
 })

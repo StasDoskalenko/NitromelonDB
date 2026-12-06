@@ -80,7 +80,9 @@ function checkPassphrase(passphrase: unknown): string {
     throw encryptionError(
       'encryption_key_required',
       `SQLiteAdapter: encryption.passphrase gave ${
-        passphrase === '' ? 'an empty string' : String(passphrase)
+        passphrase === ''
+          ? 'an empty string'
+          : `a value of type ${passphrase === null ? 'null' : typeof passphrase}`
       } instead of a passphrase. NitromelonDB never opens an encrypted database without one (to decrypt it, call database.unsafe_DecryptDB()).`,
     )
   }

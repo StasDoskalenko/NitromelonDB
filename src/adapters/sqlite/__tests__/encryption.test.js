@@ -92,6 +92,25 @@ describe('SQLiteAdapter encryption', () => {
     ).toThrow(/LokiJSAdapter does not support encryption/)
   })
 
+  it('names the type, never the value, of a bad passphrase', async () => {
+    const secret = { toString: () => 'hunter2-secret' }
+    const messages = []
+    for (const bad of [secret, 12345678, null, undefined]) {
+      const adapter = makeAdapter({ passphrase: () => bad })
+      // eslint-disable-next-line no-await-in-loop
+      await adapter.initializingPromise.catch((error) => messages.push(error))
+    }
+    expect(messages).toHaveLength(4)
+    messages.forEach((error) => expect(error.code).toBe('encryption_key_required'))
+    expect(messages[0].message).toContain('a value of type object')
+    expect(messages[1].message).toContain('a value of type number')
+    expect(messages[2].message).toContain('a value of type null')
+    expect(messages[3].message).toContain('a value of type undefined')
+    const all = messages.map((e) => e.message).join('\n')
+    expect(all).not.toContain('hunter2-secret')
+    expect(all).not.toContain('12345678')
+  })
+
   it('rejects an empty passphrase and a bad ifUnencrypted', () => {
     expect(() => makeAdapter({ passphrase: '' })).toThrow(/instead of a passphrase/)
     expect(() => makeAdapter({ passphrase: 'k', ifUnencrypted: 'encrypt' })).toThrow(
