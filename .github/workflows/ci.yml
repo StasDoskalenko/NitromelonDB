@@ -75,6 +75,10 @@ jobs:
       - run: yarn install --immutable
       - run: yarn test
       - run: yarn test:native-unit
+      - name: Compile native C++ as C++20 with -Werror (g++ and clang++)
+        # The apps build as C++20. GCC's libstdc++ warns about things libc++ (iOS, Android) doesn't, e.g. the
+        # deprecated std::atomic_load(&shared_ptr), which until now only MSVC in the Windows job caught.
+        run: yarn check:native-syntax
       - run: yarn test:metro-transform
       - run: node scripts/published-package.mjs --self-test
       - run: node scripts/next-version.mjs --self-test

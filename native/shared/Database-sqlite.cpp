@@ -53,7 +53,7 @@ void Database::bindArgs(sqlite3_stmt *statement, jsi::Array &arguments) {
     auto &rt = getRt();
     int argsCount = sqlite3_bind_parameter_count(statement);
 
-    if (argsCount != arguments.length(rt)) {
+    if (static_cast<size_t>(argsCount) != arguments.length(rt)) {
         sqlite3_reset(statement);
         throw jsi::JSError(rt, "Number of args passed to query doesn't match number of arg placeholders");
     }

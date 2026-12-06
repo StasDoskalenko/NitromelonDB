@@ -12,7 +12,7 @@ inline jsi::Value makeError(facebook::jsi::Runtime &rt, const std::string &desc)
     return rt.global().getPropertyAsFunction(rt, "Error").call(rt, desc);
 }
 
-inline jsi::Value runBlock(facebook::jsi::Runtime &rt, std::function<jsi::Value(void)> block) {
+inline jsi::Value runBlock([[maybe_unused]] facebook::jsi::Runtime &rt, std::function<jsi::Value(void)> block) {
     jsi::Value retValue;
     // NOTE: C++ Exceptions don't work correctly on Android -- most likely due to the fact that
     // we don't share the C++ stdlib with React Native targets, which means that the executor
