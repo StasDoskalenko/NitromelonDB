@@ -2,7 +2,7 @@
 import { toPromise } from '../../../utils/fp/Result'
 import { taskQuery } from '../helpers'
 import SQLiteAdapter from '../../sqlite/index'
-import { createFileAdapter, fileDbName, openFileAdapter, testSchema } from './helpers'
+import { cleanupDb, createFileAdapter, fileDbName, openFileAdapter, testSchema } from './helpers'
 
 /**
  * Database-level adapter tests (LocalStorage, ID cache across reopen, closing the connection).
@@ -124,6 +124,7 @@ export function failedSetUpTests(it) {
       expect(await adapter.count(taskQuery())).toBe(1)
     } finally {
       await toPromise((callback) => reopened.unsafeCloseConnection(callback))
+      cleanupDb(dbName, platform)
     }
   })
 
@@ -158,6 +159,7 @@ export function failedSetUpTests(it) {
       expect(await reopened.count(taskQuery())).toBe(1)
     } finally {
       await toPromise((callback) => reopenedUnderlying.unsafeCloseConnection(callback))
+      cleanupDb(dbName, platform)
     }
   })
 }
