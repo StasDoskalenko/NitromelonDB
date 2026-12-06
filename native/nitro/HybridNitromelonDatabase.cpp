@@ -344,11 +344,13 @@ HybridNitromelonDatabase::HybridNitromelonDatabase(std::string dbName, bool uses
   if (!db_) {
     // Throws if it can't be opened with passphrase_ (wrong key, ...). db_ stays empty then, so the
     // next call tries again and gets the same error: nothing works on a database that didn't open.
-    // atomic_store/atomic_load: the memory alert below reads db_ from another thread, and
-    // unsafeClose() can release it
-    std::atomic_store(&db_, std::make_shared<::watermelondb::Database>(nullptr, dbName_, usesExclusiveLocking_,
-                                                                       passphrase_, allowUnencrypted_,
-                                                                       plaintextHeader_));
+    auto opened = std::make_shared<::watermelondb::Database>(nullptr, dbName_, usesExclusiveLocking_, passphrase_,
+                                                             allowUnencrypted_, plaintextHeader_);
+    {
+      // The memory alert below reads db_ from another thread (see dbMutex_)
+      std::lock_guard<std::mutex> lock(dbMutex_);
+      db_ = opened;
+    }
     // Not needed after opening: don't keep the key around longer than necessary
     std::fill(passphrase_.begin(), passphrase_.end(), '\0');
     passphrase_.clear();
@@ -383,8 +385,14 @@ HybridNitromelonDatabase::HybridNitromelonDatabase(std::string dbName, bool uses
         // nothing at the SQLite layer: the alert only ever reached JS-side
         // caches, leaving SQLite's own page cache unreclaimed under real
         // memory pressure (iOS's didReceiveMemoryWarningNotification).
-        // A copy: unsafeClose() may release db_ meanwhile (releaseMemory() is a no-op once closed)
-        if (auto db = std::atomic_load(&hybridDatabase->db_)) {
+        // A copy, under dbMutex_: unsafeClose() may release db_ meanwhile (releaseMemory() is a
+        // no-op once closed)
+        std::shared_ptr<::watermelondb::Database> db;
+        {
+          std::lock_guard<std::mutex> lock(hybridDatabase->dbMutex_);
+          db = hybridDatabase->db_;
+        }
+        if (db) {
           db->releaseMemory();
         }
         if (hybridDatabase->memoryWarningCallback_) {
@@ -640,7 +648,12 @@ void HybridNitromelonDatabase::unsafeClose() {
   passphrase_.clear();
   // A changeEncryptionKey() still running holds its own reference, and destroy() waits for it (the
   // native mutex). The file is closed once destroy() returns.
-  if (auto db = std::atomic_exchange(&db_, std::shared_ptr<::watermelondb::Database>())) {
+  std::shared_ptr<::watermelondb::Database> db;
+  {
+    std::lock_guard<std::mutex> lock(dbMutex_);
+    db.swap(db_);
+  }
+  if (db) {
     db->destroy();
   }
 }
