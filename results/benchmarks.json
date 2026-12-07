@@ -9175,5 +9175,26 @@
         "stress": 5
       }
     }
+  },
+  {
+    "sha": "63be3b2d1c86fda0b97e4516acb79c101114a43b",
+    "date": "2026-12-07T02:56:33.552Z",
+    "prNumber": 296,
+    "subject": "ci(native): compile native C++ as C++20 with -Werror under g++ and clang++ (#296)",
+    "android": {
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 18.9,
+      "ram": 188,
+      "fps": 55.4
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 18.8,
+      "ram": 187,
+      "fps": 55.5
+    }
   }
 ]
