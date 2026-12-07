@@ -159,11 +159,13 @@ class SqliteSyncDispatcher implements SqliteDispatcher {
     try {
       const method = (this._db as NativeDatabase)[methodName]
       if (!method) {
-        throw new Error(
-          `Cannot run database method ${methodName} because database failed to open. ${Object.keys(
+        const missing = new Error(
+          `NitromelonDB: the native build has no method ${methodName}. The JS bundle is newer than the native app (for example an over-the-air JS update, or a native rebuild that was skipped). Rebuild and reinstall the native app. Resetting the database will not fix this. Native methods present: ${Object.keys(
             this._db,
           ).join(',')}`,
-        )
+        ) as Error & { code: string }
+        missing.code = 'native_method_missing'
+        throw missing
       }
       // Nitro HybridObject methods read NativeState from `this`.
       let result = method.apply(this._db, args)

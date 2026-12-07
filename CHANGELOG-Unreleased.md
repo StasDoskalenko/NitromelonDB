@@ -8,6 +8,9 @@
 
 ### Fixes
 
+- [SQLite] Native (Nitro): a native method missing from the installed app (the JS bundle is newer than the native build, e.g. after an over-the-air JS update) now fails with "the native build has no method X ... Rebuild and reinstall the native app" and `error.code = 'native_method_missing'`. It used to say "database failed to open", which an app could answer by resetting a perfectly good database (follow-up to #287)
+- [SQLite] A bad `encryption.passphrase` (not a string, e.g. a number or object returned by a passphrase function) is reported by type only. The error message no longer contains the value
+
 ### Performance
 
 ### Changes
