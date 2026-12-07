@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Syntax-checks the native C++ (native/shared, native/nitro) the way the apps compile it: as C++20, with
+# warnings as errors. Runs with every compiler named in $CXXS (default: g++ clang++), because they warn
+# about different things: GCC's libstdc++ deprecates std::atomic_load(&shared_ptr) in C++20, while clang
+# with libc++ (iOS, Android) does not, and only MSVC in the slow Windows job caught it before (#290).
+#
+# Needs `yarn install` (React Native's JSI and Nitro's headers come from node_modules). Nothing is
+# linked or run, so no device, SQLite build or JSI runtime is needed.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+NM="$ROOT/node_modules"
+JSI="$NM/react-native/ReactCommon/jsi"
+NITRO="$NM/react-native-nitro-modules/cpp"
+
+for dir in "$JSI" "$NITRO"; do
+  if [ ! -d "$dir" ]; then
+    echo "$dir not found. Run: yarn install" >&2
+    exit 1
+  fi
+done
+
+# Sources include <NitroModules/AnyMap.hpp>, but the package keeps its headers in cpp/<subdir>/
+SHIM="$(mktemp -d)"
+trap 'rm -rf "$SHIM"' EXIT
+mkdir "$SHIM/NitroModules"
+find "$NITRO" -type f \( -name '*.hpp' -o -name '*.h' \) -exec ln -s {} "$SHIM/NitroModules/" \;
+
+# Third-party headers are -isystem so only our own code is held to -Werror
+flags=(
+  -std=c++20 -fsyntax-only -Wall -Wextra -Werror
+  -isystem "$SHIM" -isystem "$JSI" -isystem "$ROOT/native/vendor" -isystem "$ROOT/native/vendor/sqlite"
+  -isystem "$ROOT/nitrogen/generated/shared/c++"
+  -I "$ROOT/native/shared" -I "$ROOT/native/nitro"
+)
+
+read -r -a compilers <<<"${CXXS:-g++ clang++}"
+status=0
+for cxx in "${compilers[@]}"; do
+  echo "== $cxx $("$cxx" -dumpfullversion 2>/dev/null || "$cxx" --version | head -1)"
+  for src in "$ROOT"/native/shared/*.cpp "$ROOT"/native/nitro/*.cpp; do
+    "$cxx" "${flags[@]}" "$src" || status=1
+  done
+done
+
+[ "$status" -eq 0 ] && echo "native C++ is clean under -std=c++20 -Wall -Wextra -Werror"
+exit $status
