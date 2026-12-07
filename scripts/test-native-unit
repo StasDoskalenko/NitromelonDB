@@ -5,7 +5,7 @@
 #   plain        native/vendor/sqlite      (default Android/Windows build)
 #   encryption   native/vendor/sqlite3mc   (apps with "nitromelondb": { "encryption": true })
 #
-# No JSI, React Native or device needed -- a C and C++17 compiler is enough.
+# No JSI, React Native or device needed -- a C and C++20 compiler is enough.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -67,7 +67,7 @@ build_and_test() {
   local test name
   for test in "$ROOT"/native/tests/*.cpp; do
     name="$(basename "$test" .cpp)"
-    "$CXX" -std=c++17 -Wall -Wextra ${defines[@]+"${defines[@]}"} "${includes[@]}" "$test" "${helpers[@]}" "$obj" -lpthread -ldl -lm -o "$out/$name"
+    "$CXX" -std=c++20 -Wall -Wextra ${defines[@]+"${defines[@]}"} "${includes[@]}" "$test" "${helpers[@]}" "$obj" -lpthread -ldl -lm -o "$out/$name"
     printf '[%s] ' "$variant"
     "$out/$name" || status=1
   done

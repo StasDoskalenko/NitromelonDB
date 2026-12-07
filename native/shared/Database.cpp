@@ -10,7 +10,7 @@ using platform::consoleLog;
 
 Database::Database(jsi::Runtime *runtime, std::string path, bool usesExclusiveLocking, const std::string &passphrase,
                    bool allowUnencrypted, bool plaintextHeader)
-    : runtime_(runtime), mutex_() {
+    : mutex_(), runtime_(runtime) {
     // Keyed (if at all) before anything below touches the file
     db_ = std::make_unique<SqliteDb>(path, passphrase, allowUnencrypted, plaintextHeader);
 
