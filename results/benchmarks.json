@@ -10012,5 +10012,26 @@
         "stress": 5
       }
     }
+  },
+  {
+    "sha": "79db80792666f3f0ee74748c50571beffaafe83c",
+    "date": "2026-12-07T08:12:06.615Z",
+    "prNumber": 294,
+    "subject": "test(ios): move the native iOS test app to the UIScene life cycle (#294)",
+    "android": {
+      "iterationCount": 5,
+      "score": 95,
+      "cpu": 29.1,
+      "ram": 178,
+      "fps": 54.1
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 95,
+      "cpu": 27.7,
+      "ram": 178,
+      "fps": 54.2
+    }
   }
 ]
