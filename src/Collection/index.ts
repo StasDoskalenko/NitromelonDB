@@ -171,13 +171,15 @@ export default class Collection<Record extends Model> {
     if (id === null || id === undefined) {
       return of(null)
     }
-    return this.query(Q.where('id', id)).observe().pipe(
-      map((records) => records[0] ?? null),
-      distinctUntilChanged(),
-      // record.observe() emits on every change and completes on deletion -- the query above then
-      // emits [] and we switch to null
-      switchMap((record) => (record ? record.observe() : of(null))),
-    )
+    return this.query(Q.where('id', id))
+      .observe()
+      .pipe(
+        map((records) => records[0] ?? null),
+        distinctUntilChanged(),
+        // record.observe() emits on every change and completes on deletion -- the query above then
+        // emits [] and we switch to null
+        switchMap((record) => (record ? record.observe() : of(null))),
+      )
   }
 
   /**

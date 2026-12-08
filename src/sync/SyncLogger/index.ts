@@ -7,8 +7,7 @@ const censorLog = (log: SyncLog): SyncLog => ({
   ...(log.resolvedConflicts
     ? {
         resolvedConflicts: log.resolvedConflicts.map(
-          (conflict) =>
-            mapObj(censorRaw, conflict) as SyncConflict,
+          (conflict) => mapObj(censorRaw, conflict) as SyncConflict,
         ),
       }
     : {}),

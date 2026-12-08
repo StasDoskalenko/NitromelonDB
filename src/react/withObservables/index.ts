@@ -2,7 +2,13 @@
 /* eslint-disable react/sort-comp */
 
 import { type Observable } from '../../utils/rx'
-import { Component, createElement, type ComponentType, type NamedExoticComponent, type JSX } from 'react'
+import {
+  Component,
+  createElement,
+  type ComponentType,
+  type NamedExoticComponent,
+  type JSX,
+} from 'react'
 import hoistNonReactStatics, { type NonReactStatics } from 'hoist-non-react-statics'
 
 import scheduleForCleanup from './garbageCollector'
@@ -51,9 +57,9 @@ type GetProps<C> = C extends ComponentType<infer P> ? P : never
  * But any property required by the decorated component must be satisfied by the injected property.
  */
 type Shared<InjectedProps, DecorationTargetProps> = {
-  [P in Extract<keyof InjectedProps, keyof DecorationTargetProps>]?: InjectedProps[P] extends DecorationTargetProps[P]
-    ? DecorationTargetProps[P]
-    : never
+  [
+    P in Extract<keyof InjectedProps, keyof DecorationTargetProps>
+  ]?: InjectedProps[P] extends DecorationTargetProps[P] ? DecorationTargetProps[P] : never
 }
 
 type ConnectedComponent<C, P> = NamedExoticComponent<P> &
@@ -121,10 +127,18 @@ function subscribe(
   } else if (wmelonTag === 'query') {
     const query = value as WmelonTagged
     return query.experimentalSubscribe(onNext)
-  } else if (value && typeof value === 'object' && typeof (value as ObservableLike).observe === 'function') {
+  } else if (
+    value &&
+    typeof value === 'object' &&
+    typeof (value as ObservableLike).observe === 'function'
+  ) {
     const subscription = (value as ObservableLike).observe().subscribe(onNext, onError, onComplete)
     return () => subscription.unsubscribe()
-  } else if (value && typeof value === 'object' && typeof (value as SubscribableLike).subscribe === 'function') {
+  } else if (
+    value &&
+    typeof value === 'object' &&
+    typeof (value as SubscribableLike).subscribe === 'function'
+  ) {
     const subscription = (value as SubscribableLike).subscribe(onNext, onError, onComplete)
     return () => subscription.unsubscribe()
   }

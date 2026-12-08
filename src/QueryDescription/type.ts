@@ -22,9 +22,7 @@ export type Operator =
 
 export type ColumnDescription = Readonly<{ column: ColumnName; type?: symbol }>
 export type ComparisonRight =
-  | Readonly<{ value: Value }>
-  | Readonly<{ values: NonNullValues }>
-  | ColumnDescription
+  Readonly<{ value: Value }> | Readonly<{ values: NonNullValues }> | ColumnDescription
 export type Comparison = Readonly<{ operator: Operator; right: ComparisonRight; type?: symbol }>
 
 export type WhereDescription = Readonly<{
@@ -85,14 +83,7 @@ export type SqlQuery = Readonly<{
   values: Value[]
 }>
 export type Clause =
-  | Where
-  | SortBy
-  | Take
-  | Skip
-  | JoinTables
-  | NestedJoinTable
-  | LokiTransform
-  | SqlQuery
+  Where | SortBy | Take | Skip | JoinTables | NestedJoinTable | LokiTransform | SqlQuery
 
 export type NestedJoinTableDef = Readonly<{ from: TableName; to: TableName }>
 export type QueryDescription = Readonly<{

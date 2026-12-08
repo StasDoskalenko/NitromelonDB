@@ -273,9 +273,7 @@ export default function PerformanceCharts({ source = 'android', empty }) {
       : 'raw')
   const allRows = useMemo(
     () =>
-      history && machineMode === 'adjusted'
-        ? toRows(history, source, { adjusted: true })
-        : rawRows,
+      history && machineMode === 'adjusted' ? toRows(history, source, { adjusted: true }) : rawRows,
     [history, source, machineMode, rawRows],
   )
 

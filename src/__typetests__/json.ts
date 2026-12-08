@@ -8,11 +8,9 @@ type ContactInfo = { email: string }
 const sanitizeContact = (source: ContactInfo): ContactInfo =>
   source && typeof source.email === 'string' ? source : { email: '' }
 
-const sanitizeTags = (raw: string): string[] =>
-  typeof raw === 'string' ? raw.split(',') : []
+const sanitizeTags = (raw: string): string[] => (typeof raw === 'string' ? raw.split(',') : [])
 
-const sanitizeReactions = (raw: unknown): string[] =>
-  Array.isArray(raw) ? raw.map(String) : []
+const sanitizeReactions = (raw: unknown): string[] => (Array.isArray(raw) ? raw.map(String) : [])
 
 class Person extends Model {
   static table = 'people'

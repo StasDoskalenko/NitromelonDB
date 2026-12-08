@@ -52,11 +52,7 @@ export function encodeUpdateArgs(tableSchema: TableSchema, raw: RawRecord): SQLi
   return args
 }
 
-type GroupedBatchOperation = [
-  BatchOperation[0],
-  TableName,
-  Array<RawRecord | RecordId>,
-]
+type GroupedBatchOperation = [BatchOperation[0], TableName, Array<RawRecord | RecordId>]
 
 const REMOVE_FROM_CACHE = -1
 const IGNORE_CACHE = 0

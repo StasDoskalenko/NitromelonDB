@@ -101,7 +101,11 @@ export default (it) => {
 
     // Each step opens another adapter on the same file, keeping the earlier ones open: native can't
     // reopen a file it closed in the same process. Each adapter has its own connection and option
-    const { adapter: before, underlying: beforeUnderlying, dbName } = await createFileAdapter(platform)
+    const {
+      adapter: before,
+      underlying: beforeUnderlying,
+      dbName,
+    } = await createFileAdapter(platform)
     // Never turned on: nothing to convert, nothing written
     expect(await beforeUnderlying._numberStorageConversion).toBe('unchanged')
     expect(await before.getLocal(STATE_KEY)).toBe(null)
@@ -246,8 +250,14 @@ export default (it) => {
     expect(rows.length).toBe(count + 500)
     const wrong = rows
       .filter((row) => {
-        const expectedNum1 = row.id === 't5999' ? -1 : row.id.startsWith('new') ? count + Number(row.id.slice(3)) : Number(row.id.slice(1))
-        const expectedNum2 = row.id === 't5999' ? 1.5 : row.id.startsWith('new') ? 0.25 : Number(row.id.slice(1)) + 0.5
+        const expectedNum1 =
+          row.id === 't5999'
+            ? -1
+            : row.id.startsWith('new')
+              ? count + Number(row.id.slice(3))
+              : Number(row.id.slice(1))
+        const expectedNum2 =
+          row.id === 't5999' ? 1.5 : row.id.startsWith('new') ? 0.25 : Number(row.id.slice(1)) + 0.5
         return (
           row.num1 !== expectedNum1 ||
           row.type1 !== 'integer' ||

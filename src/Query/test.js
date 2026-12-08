@@ -487,7 +487,10 @@ describe('Query', () => {
       const findSpy = jest.spyOn(freshDatabase.adapter.underlyingAdapter, 'find')
       const queryIdsSpy = jest.spyOn(freshDatabase.adapter.underlyingAdapter, 'queryIds')
       const batchSpy = jest.spyOn(freshDatabase.adapter.underlyingAdapter, 'batch')
-      const destroyMatchingSpy = jest.spyOn(freshDatabase.adapter.underlyingAdapter, 'destroyMatching')
+      const destroyMatchingSpy = jest.spyOn(
+        freshDatabase.adapter.underlyingAdapter,
+        'destroyMatching',
+      )
 
       await freshDatabase.write(() => freshQuery[methodName]())
 

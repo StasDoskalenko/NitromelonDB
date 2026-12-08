@@ -17,8 +17,7 @@ export type SerializedWorkerError = {
 }
 
 export type WorkerResponse =
-  | { id: number; value: unknown }
-  | { id: number; error: SerializedWorkerError }
+  { id: number; value: unknown } | { id: number; error: SerializedWorkerError }
 
 export function serializeError(error: unknown): SerializedWorkerError {
   const value = error instanceof Error ? error : new Error(String(error))

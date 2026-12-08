@@ -1,12 +1,12 @@
 export default function anyPass<T>(predicates: Array<(arg0: T) => boolean>): (arg0: T) => boolean {
-  const len = predicates.length;
-  return obj => {
+  const len = predicates.length
+  return (obj) => {
     for (let i = 0; i < len; i++) {
       if (predicates[i](obj)) {
-        return true;
+        return true
       }
     }
 
-    return false;
-  };
+    return false
+  }
 }
