@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/utils/JSCallback.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/utils/JSCallback.hpp

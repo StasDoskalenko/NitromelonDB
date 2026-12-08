@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/core/Null.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/core/Null.hpp

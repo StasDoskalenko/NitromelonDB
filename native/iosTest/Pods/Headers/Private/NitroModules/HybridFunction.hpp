@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/core/HybridFunction.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/core/HybridFunction.hpp

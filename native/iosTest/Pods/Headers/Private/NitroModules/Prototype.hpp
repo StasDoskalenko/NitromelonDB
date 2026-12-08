@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/prototype/Prototype.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/prototype/Prototype.hpp

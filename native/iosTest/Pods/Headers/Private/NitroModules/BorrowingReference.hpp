@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/utils/BorrowingReference.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/utils/BorrowingReference.hpp

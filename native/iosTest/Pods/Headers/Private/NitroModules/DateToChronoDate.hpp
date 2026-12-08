@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/ios/utils/DateToChronoDate.hpp
+../../../../../../node_modules/react-native-nitro-modules/apple/core/utils/DateToChronoDate.hpp
