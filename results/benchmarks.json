@@ -10608,6 +10608,274 @@
       "cpu": 22.6,
       "ram": 178,
       "fps": 54.5
+    },
+    "iosSync": {
+      "device": "iPhone 17 Pro, iOS 26.5",
+      "best": {
+        "nitromelondb": {
+          "sync5kTotalMs": 300.7,
+          "sync50kInitialPullMs": 1036.5,
+          "sync50kUpdatePullMs": 1812.6,
+          "sync50kFetchAllMs": 350.9,
+          "sync50kPushMs": 23,
+          "sync50kTotalMs": 3283.6,
+          "sync50kGcMs": 174.5,
+          "realisticLibraryMs": 942.3,
+          "stressScore": 54742,
+          "stressWriteMs": 24364.7,
+          "stressQueryMs": 626.4,
+          "stressDeleteMs": 11505.2,
+          "sync5kCpuMs": 350,
+          "sync50kCpuMs": 3320,
+          "realisticCpuMs": 1900,
+          "stressCpuMs": 32990
+        },
+        "watermelondb": {
+          "sync5kTotalMs": 370.2,
+          "sync50kInitialPullMs": 1358.2,
+          "sync50kUpdatePullMs": 2908.6,
+          "sync50kFetchAllMs": 432.3,
+          "sync50kPushMs": 105.1,
+          "sync50kTotalMs": 4963.4,
+          "sync50kGcMs": 187.2,
+          "realisticLibraryMs": 2182.7,
+          "stressScore": 33888,
+          "stressWriteMs": 37445.9,
+          "stressQueryMs": 759.9,
+          "stressDeleteMs": 20771.2,
+          "sync5kCpuMs": 420,
+          "sync50kCpuMs": 4940,
+          "realisticCpuMs": 3300,
+          "stressCpuMs": 52950
+        }
+      },
+      "nitromelondb": {
+        "sync5kTotalMs": 328.8,
+        "sync50kInitialPullMs": 1103.1,
+        "sync50kUpdatePullMs": 1908.3,
+        "sync50kFetchAllMs": 391.9,
+        "sync50kPushMs": 26.2,
+        "sync50kTotalMs": 3469.5,
+        "sync50kGcMs": 182.1,
+        "realisticLibraryMs": 1357.8,
+        "stressScore": 49389,
+        "stressWriteMs": 27497.9,
+        "stressQueryMs": 711.8,
+        "stressDeleteMs": 12247.4,
+        "sync5kCpuMs": 385,
+        "sync50kCpuMs": 3520,
+        "realisticCpuMs": 2830,
+        "stressCpuMs": 36630
+      },
+      "watermelondb": {
+        "sync5kTotalMs": 404.3,
+        "sync50kInitialPullMs": 1475.5,
+        "sync50kUpdatePullMs": 3043.6,
+        "sync50kFetchAllMs": 453.3,
+        "sync50kPushMs": 116.4,
+        "sync50kTotalMs": 5138.1,
+        "sync50kGcMs": 196.3,
+        "realisticLibraryMs": 2509.4,
+        "stressScore": 29396,
+        "stressWriteMs": 43577.7,
+        "stressQueryMs": 840.8,
+        "stressDeleteMs": 23580,
+        "sync5kCpuMs": 465,
+        "sync50kCpuMs": 5135,
+        "realisticCpuMs": 3870,
+        "stressCpuMs": 59890
+      },
+      "paired": {
+        "sync5kTotalMs": 1.203,
+        "sync50kInitialPullMs": 1.33,
+        "sync50kUpdatePullMs": 1.583,
+        "sync50kFetchAllMs": 1.136,
+        "sync50kPushMs": 4.419,
+        "sync50kTotalMs": 1.461,
+        "sync50kGcMs": 1.038,
+        "realisticLibraryMs": 1.895,
+        "stressScore": 1.584,
+        "stressWriteMs": 1.475,
+        "stressQueryMs": 1.188,
+        "stressDeleteMs": 1.804,
+        "sync5kCpuMs": 1.191,
+        "sync50kCpuMs": 1.433,
+        "realisticCpuMs": 1.421,
+        "stressCpuMs": 1.53
+      },
+      "geomean": {
+        "paired": 1.516,
+        "best": 1.624,
+        "median": 1.542
+      },
+      "baseline": {
+        "jsMs": 420.7,
+        "sqliteMs": 247.7,
+        "cpu": "Apple M1 (Virtual)",
+        "cores": 3
+      },
+      "machineSpeed": {
+        "sampledRuns": 70,
+        "workloads": {
+          "sync5kTotalMs": {
+            "runs": 10,
+            "watermelondb": {
+              "cv": 0.1
+            },
+            "nitromelondb": {
+              "cv": 0.089,
+              "cvPaired": 0.126
+            },
+            "signals": {
+              "cpu": {
+                "r": 0.275,
+                "slope": 0.175,
+                "machineCv": 0.154,
+                "watermelondb": {
+                  "cvAdjusted1to1": 0.158,
+                  "cvAdjustedFitted": 0.096
+                },
+                "nitromelondb": {
+                  "cvAdjusted1to1": 0.124,
+                  "cvAdjustedFitted": 0.068
+                }
+              },
+              "fsync": {
+                "r": 0.571,
+                "slope": 0.042,
+                "machineCv": 0.626,
+                "watermelondb": {
+                  "cvAdjusted1to1": 0.787,
+                  "cvAdjustedFitted": 0.085
+                },
+                "nitromelondb": {
+                  "cvAdjusted1to1": 0.477,
+                  "cvAdjustedFitted": 0.082
+                }
+              }
+            }
+          },
+          "sync50kTotalMs": {
+            "runs": 10,
+            "watermelondb": {
+              "cv": 0.036
+            },
+            "nitromelondb": {
+              "cv": 0.035,
+              "cvPaired": 0.054
+            },
+            "signals": {
+              "cpu": {
+                "r": 0.673,
+                "slope": 0.291,
+                "machineCv": 0.12,
+                "watermelondb": {
+                  "cvAdjusted1to1": 0.062,
+                  "cvAdjustedFitted": 0.026
+                },
+                "nitromelondb": {
+                  "cvAdjusted1to1": 0.142,
+                  "cvAdjustedFitted": 0.044
+                }
+              },
+              "fsync": {
+                "r": -0.156,
+                "slope": -0.006,
+                "machineCv": 0.416,
+                "watermelondb": {
+                  "cvAdjusted1to1": 0.438,
+                  "cvAdjustedFitted": 0.035
+                },
+                "nitromelondb": {
+                  "cvAdjusted1to1": 0.379,
+                  "cvAdjustedFitted": 0.034
+                }
+              }
+            }
+          },
+          "realisticLibraryMs": {
+            "runs": 10,
+            "watermelondb": {
+              "cv": 0.131
+            },
+            "nitromelondb": {
+              "cv": 0.215,
+              "cvPaired": 0.144
+            },
+            "signals": {
+              "cpu": {
+                "r": 0.968,
+                "slope": 0.508,
+                "machineCv": 0.284,
+                "watermelondb": {
+                  "cvAdjusted1to1": 0.117,
+                  "cvAdjustedFitted": 0.031
+                },
+                "nitromelondb": {
+                  "cvAdjusted1to1": 0.221,
+                  "cvAdjustedFitted": 0.139
+                }
+              },
+              "fsync": {
+                "r": -0.493,
+                "slope": -0.062,
+                "machineCv": 0.813,
+                "watermelondb": {
+                  "cvAdjusted1to1": 0.974,
+                  "cvAdjustedFitted": 0.112
+                },
+                "nitromelondb": {
+                  "cvAdjusted1to1": 0.53,
+                  "cvAdjustedFitted": 0.21
+                }
+              }
+            }
+          },
+          "stressScore": {
+            "runs": 5,
+            "watermelondb": {
+              "cv": 0.077
+            },
+            "nitromelondb": {
+              "cv": 0.139,
+              "cvPaired": 0.102
+            },
+            "signals": {
+              "cpu": {
+                "r": 0.936,
+                "slope": 0.445,
+                "machineCv": 0.172,
+                "watermelondb": {
+                  "cvAdjusted1to1": 0.093,
+                  "cvAdjustedFitted": 0.027
+                },
+                "nitromelondb": {
+                  "cvAdjusted1to1": 0.056,
+                  "cvAdjustedFitted": 0.073
+                }
+              },
+              "fsync": {
+                "r": -0.311,
+                "slope": -0.042,
+                "machineCv": 0.803,
+                "watermelondb": {
+                  "cvAdjusted1to1": 0.594,
+                  "cvAdjustedFitted": 0.076
+                },
+                "nitromelondb": {
+                  "cvAdjusted1to1": 0.756,
+                  "cvAdjustedFitted": 0.128
+                }
+              }
+            }
+          }
+        }
+      },
+      "runs": {
+        "sync": 10,
+        "realistic": 10,
+        "stress": 5
+      }
     }
   }
 ]
