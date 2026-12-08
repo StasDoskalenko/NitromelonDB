@@ -8,7 +8,7 @@
 
 ### Fixes
 
-- [Sync] Native Turbo Login (`unsafeTurbo`) now rejects a pulled record with a missing or non-string `id`, as the web adapter already did, with the same error: "expected sync record id to be a string". The whole load rolls back. Before, an id-less record at the start of a `created`/`updated` array was saved with a `NULL` id (a row `find()` can't reach) and the sync succeeded, and an id-less record after one with an id reused that id and failed with a misleading UNIQUE constraint error. Every record now also starts with cleared statement bindings, so nothing carries over from the previous record
+- [Sync] Native Turbo Login (`unsafeTurbo`) now rejects a pulled record with a missing or non-string `id`, as the web adapter already did, with the same error: "expected sync record id to be a string". The whole load rolls back. Before, an id-less record at the start of a `created`/`updated` array was saved with a `NULL` id (a row `find()` can't reach) and the sync succeeded, and an id-less record after one with an id reused that id and failed with a misleading UNIQUE constraint error. Every record now also starts with cleared statement bindings, so nothing carries over from the previous record. If a record repeats the `id` key, the last one wins, as on web
 
 ### Performance
 

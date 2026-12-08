@@ -116,8 +116,8 @@ std::unordered_map<std::string, std::string> Database::loadFromSync(int jsonId, 
                         SqliteStatement statement(stmt);
 
                         for (ondemand::object record : records) {
-                            // Start every record from a clean slate: sqlite3_reset keeps bindings, so
-                            // without this a record with no `id` would reuse the previous record's id.
+                            // Start every record from a clean slate: sqlite3_reset keeps bindings, so nothing
+                            // bound for the previous record (its id included) can carry over.
                             sqlite3_clear_bindings(stmt);
                             bool idBound = false;
 
@@ -143,13 +143,13 @@ std::unordered_map<std::string, std::string> Database::loadFromSync(int jsonId, 
                                 auto value = valueField.value();
 
                                 if (key == "id") {
+                                    // Last `id` key wins, as with JSON.parse on web; a non-string one is checked below.
                                     ondemand::json_type idType = value.type();
-                                    if (idType != ondemand::json_type::string) {
-                                        throw std::runtime_error("expected sync record id to be a string");
+                                    idBound = idType == ondemand::json_type::string;
+                                    if (idBound) {
+                                        std::string_view idView = value;
+                                        sqlite3_bind_text(stmt, 1, idView.data(), (int) idView.length(), SQLITE_STATIC);
                                     }
-                                    std::string_view idView = value;
-                                    sqlite3_bind_text(stmt, 1, idView.data(), (int) idView.length(), SQLITE_STATIC);
-                                    idBound = true;
                                     continue;
                                 }
 

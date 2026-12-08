@@ -879,18 +879,36 @@ export default () => {
     // record's id must not leak into it).
     const rowsBefore = await adapter.unsafeQueryRaw(query)
     const missingIdChangesets = [
-      [{ str: 'no id' }],
-      [{ id: 'y1', str: 'has id' }, { str: 'no id' }],
-      [{ id: 'y2' }, { id: 42 }],
-      [{ id: null }],
+      { created: [{ str: 'no id' }] },
+      { created: [{ id: 'y1', str: 'has id' }, { str: 'no id' }] },
+      { created: [{ id: 'y2' }, { id: 42 }] },
+      { created: [{ id: null }] },
+      { updated: [{ id: 'y3', str: 'has id' }, { str: 'no id' }] },
     ]
-    for (const created of missingIdChangesets) {
+    for (const changeSet of missingIdChangesets) {
       await expectToRejectWithMessage(
-        loadFromSync({ changes: { sync_tests: { created } } }),
+        loadFromSync({ changes: { sync_tests: changeSet } }),
         'expected sync record id to be a string',
       )
       expect(await adapter.unsafeQueryRaw(query)).toEqual(rowsBefore)
     }
+
+    // With a duplicate `id` key the last one wins, as JSON.parse does on web.
+    const loadRawSyncJson = async (json) => {
+      const id = Math.round(Math.random() * 1000 * 1000 * 1000)
+      await adapter.provideSyncJson(id, json)
+      return adapter.unsafeLoadFromSync(id)
+    }
+    await expectToRejectWithMessage(
+      loadRawSyncJson('{"changes":{"sync_tests":{"created":[{"id":"y4","id":42}]}}}'),
+      'expected sync record id to be a string',
+    )
+    expect(await adapter.unsafeQueryRaw(query)).toEqual(rowsBefore)
+    await loadRawSyncJson('{"changes":{"sync_tests":{"created":[{"id":42,"id":"y5"}]}}}')
+    expect((await adapter.unsafeQueryRaw(query)).map(({ id }) => id)).toEqual([
+      ...rowsBefore.map(({ id }) => id),
+      'y5',
+    ])
   })
   it(`can return residual JSON from sync JSON`, async (adapter, AdapterClass, _extraAdapterOptions) => {
     if (!(
