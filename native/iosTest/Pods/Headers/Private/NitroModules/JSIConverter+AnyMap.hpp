@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/jsi/JSIConverter+AnyMap.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/jsi/JSIConverter+AnyMap.hpp

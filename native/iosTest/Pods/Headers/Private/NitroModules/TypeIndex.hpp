@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/templates/TypeIndex.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/templates/TypeIndex.hpp

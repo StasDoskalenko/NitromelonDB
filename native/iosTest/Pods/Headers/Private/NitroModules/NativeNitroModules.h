@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/ios/turbomodule/NativeNitroModules.h
+../../../../../../node_modules/react-native-nitro-modules/apple/turbomodule/NativeNitroModules.h

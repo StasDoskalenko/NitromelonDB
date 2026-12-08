@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/jsi/JSICache.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/jsi/JSICache.hpp

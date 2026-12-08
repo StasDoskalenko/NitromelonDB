@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/core/ArrayBuffer.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/core/ArrayBuffer.hpp

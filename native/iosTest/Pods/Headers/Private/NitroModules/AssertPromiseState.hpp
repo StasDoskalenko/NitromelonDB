@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/utils/AssertPromiseState.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/utils/AssertPromiseState.hpp

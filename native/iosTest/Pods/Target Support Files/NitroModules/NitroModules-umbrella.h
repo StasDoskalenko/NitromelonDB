@@ -22,6 +22,7 @@
 #import "JSIHelpers.hpp"
 #import "NitroLogger.hpp"
 #import "Dispatcher.hpp"
+#import "ThreadPool.hpp"
 #import "JSCallback.hpp"
 #import "FastVectorCopy.hpp"
 #import "NitroHash.hpp"

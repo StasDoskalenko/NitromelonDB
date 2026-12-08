@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/ios/threading/UIThreadDispatcher.hpp
+../../../../../../node_modules/react-native-nitro-modules/apple/core/threading/UIThreadDispatcher.hpp

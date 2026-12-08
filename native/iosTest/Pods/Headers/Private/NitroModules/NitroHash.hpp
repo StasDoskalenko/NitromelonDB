@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/utils/NitroHash.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/utils/NitroHash.hpp

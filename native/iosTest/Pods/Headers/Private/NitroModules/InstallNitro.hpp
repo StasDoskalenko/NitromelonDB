@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/entrypoint/InstallNitro.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/entrypoint/InstallNitro.hpp
