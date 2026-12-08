@@ -14,7 +14,7 @@ PODS:
   - hermes-engine (250829098.0.17):
     - hermes-engine/Pre-built (= 250829098.0.17)
   - hermes-engine/Pre-built (250829098.0.17)
-  - NitromelonDB (0.33.0-beta.0):
+  - NitromelonDB (0.33.0-beta.1):
     - hermes-engine
     - NitroModules
     - RCTRequired
@@ -1931,7 +1931,7 @@ SPEC CHECKSUMS:
   fmt: ba0886e864ebb21d14c98b2e12e164b8002f5b93
   glog: 3cf7cb46f743c4bc758ae3e6d9c15bd1b4cfd6d4
   hermes-engine: 35975068890c71d4609534b47111140882468c3a
-  NitromelonDB: 84a2d7497a4c53346cb9f5e873a83992ebe746b8
+  NitromelonDB: e0a0a7d0b11ce0325300ec75d6b40c41679fa412
   NitroModules: fcd7b39b8418eff2c34c1ea7f8976c2407ed0919
   RCT-Folly: 82921e585c0400eda46fac1068297aa9dfb035e4
   RCTDeprecation: 5cc865306ce4974b7a57ddbc575fd1f3fef41957
