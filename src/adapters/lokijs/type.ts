@@ -50,7 +50,10 @@ export type Loki = {
     options: { [key: string]: unknown },
     callback: (error?: Error | null | undefined) => void,
   ) => void
-  deleteDatabase: (options: { [key: string]: unknown }, callback: (response?: unknown) => void) => void
+  deleteDatabase: (
+    options: { [key: string]: unknown },
+    callback: (response?: unknown) => void,
+  ) => void
   save?: (() => void) | undefined
   saveDatabase?: (() => void) | undefined
   saveDatabaseInternal?: (() => void) | undefined

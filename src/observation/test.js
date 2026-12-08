@@ -126,7 +126,9 @@ describe('raw expression observation', () => {
   it('observes a query with Q.unsafeLokiExpr nested in Q.or', async () => {
     await observeAndCreate((tasks, observer) =>
       subscribeToQuery(
-        tasks.query(Q.or(Q.where('name', 'nope'), Q.unsafeLokiExpr({ is_completed: { $eq: true } }))),
+        tasks.query(
+          Q.or(Q.where('name', 'nope'), Q.unsafeLokiExpr({ is_completed: { $eq: true } })),
+        ),
         observer,
       ),
     )

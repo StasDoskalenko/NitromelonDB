@@ -80,9 +80,7 @@ export default function subscribeToQueryWithColumns<Record extends Model>(
   // on the other, it would be good to have source provided as Observable, not Query
   // so that we can reuse cached responses -- but they don't have compatible format
   const canUseSimpleObservation = canEncodeMatcher(query.description)
-  const subscribeToSource = (
-    observer: (recordsOrStatus: Record[] | false) => void,
-  ): Unsubscribe =>
+  const subscribeToSource = (observer: (recordsOrStatus: Record[] | false) => void): Unsubscribe =>
     canUseSimpleObservation
       ? subscribeToSimpleQuery(query, observer as (records: Record[]) => void, true)
       : subscribeToQueryReloading(query, observer as (records: Record[]) => void, true)
@@ -128,45 +126,45 @@ export default function subscribeToQueryWithColumns<Record extends Model>(
 
   // Observe the source records list (list of records matching a query)
   // eslint-disable-next-line prefer-arrow-callback
-  const sourceUnsubscribe = subscribeToSource(function observeWithColumnsSourceChanged(
-    recordsOrStatus,
-  ): void {
-    if (recordsOrStatus === false) {
-      sourceIsFetching = true
-      return
-    }
-    sourceIsFetching = false
-
-    // Emit changes if one of observed columns changed OR list of matching records changed
-    const records: Record[] = recordsOrStatus
-    const shouldEmit =
-      firstEmission || hasPendingColumnChanges || !identicalArrays(records, observedRecords)
-
-    hasPendingColumnChanges = false
-    firstEmission = false
-
-    // Find changes, and save current list for comparison on next emission
-    const arrayDifference = (
-      require('../../utils/fp/arrayDifference') as {
-        default: <T>(previousList: T[], nextList: T[]) => ArrayDiff<T>
+  const sourceUnsubscribe = subscribeToSource(
+    function observeWithColumnsSourceChanged(recordsOrStatus): void {
+      if (recordsOrStatus === false) {
+        sourceIsFetching = true
+        return
       }
-    ).default
-    const { added, removed } = arrayDifference(observedRecords, records)
-    observedRecords = records
+      sourceIsFetching = false
 
-    // Unsubscribe from records removed from list
-    removed.forEach((record) => {
-      recordStates.delete(record.id)
-    })
+      // Emit changes if one of observed columns changed OR list of matching records changed
+      const records: Record[] = recordsOrStatus
+      const shouldEmit =
+        firstEmission || hasPendingColumnChanges || !identicalArrays(records, observedRecords)
 
-    // Save current record state for later comparison
-    added.forEach((newRecord) => {
-      recordStates.set(newRecord.id, getRecordState(newRecord, columnNames))
-    })
+      hasPendingColumnChanges = false
+      firstEmission = false
 
-    // Emit
-    shouldEmit && emitCopy(records)
-  })
+      // Find changes, and save current list for comparison on next emission
+      const arrayDifference = (
+        require('../../utils/fp/arrayDifference') as {
+          default: <T>(previousList: T[], nextList: T[]) => ArrayDiff<T>
+        }
+      ).default
+      const { added, removed } = arrayDifference(observedRecords, records)
+      observedRecords = records
+
+      // Unsubscribe from records removed from list
+      removed.forEach((record) => {
+        recordStates.delete(record.id)
+      })
+
+      // Save current record state for later comparison
+      added.forEach((newRecord) => {
+        recordStates.set(newRecord.id, getRecordState(newRecord, columnNames))
+      })
+
+      // Emit
+      shouldEmit && emitCopy(records)
+    },
+  )
 
   return () => {
     unsubscribed = true

@@ -57,7 +57,10 @@ function replaceRaw(record: Model, dirtyRaw: DirtyRaw): void {
   record._raw = sanitizedRaw(dirtyRaw, record.collection.schema)
 }
 
-export function prepareCreateFromRaw<T extends Model>(collection: Collection<T>, dirtyRaw: DirtyRaw): T {
+export function prepareCreateFromRaw<T extends Model>(
+  collection: Collection<T>,
+  dirtyRaw: DirtyRaw,
+): T {
   // TODO: Think more deeply about this - it's probably unnecessary to do this check, since it would
   // mean malicious sync server, which is a bigger problem
   invariant(

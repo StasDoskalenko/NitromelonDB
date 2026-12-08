@@ -28,7 +28,10 @@ function performJoinsImpl(query: LokiRawQuery, performer: QueryPerformer): LokiR
   return query
 }
 
-export default function performJoins(lokiQuery: LokiQuery, performer: QueryPerformer): LokiRawQuery {
+export default function performJoins(
+  lokiQuery: LokiQuery,
+  performer: QueryPerformer,
+): LokiRawQuery {
   const { query, hasJoins } = lokiQuery
 
   if (!hasJoins) {

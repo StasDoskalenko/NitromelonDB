@@ -8,12 +8,7 @@ import { createFileAdapter, openFileAdapter, cleanupDb } from './helpers'
  * interleaving and ordering of non-awaited calls.
  */
 export default (it) => {
-  it('Promise.all of N write blocks: all land, no lost writes', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('Promise.all of N write blocks: all land, no lost writes', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform)
@@ -26,12 +21,7 @@ export default (it) => {
     expect(await adapter.count(taskQuery())).toBe(N)
   })
 
-  it('reads issued during a writer block see its data', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('reads issued during a writer block see its data', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform)
@@ -46,12 +36,7 @@ export default (it) => {
     expect(await adapter.queryIds(taskQuery())).toEqual(expect.arrayContaining(['t1', 't2']))
   })
 
-  it('interleaved non-awaited batch/find/query calls maintain ordering', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('interleaved non-awaited batch/find/query calls maintain ordering', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform)
@@ -69,12 +54,7 @@ export default (it) => {
     expect(q2).toEqual(['t1', 't2'])
   })
 
-  it('non-awaited large batches (which may count rows first) still run before later calls', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('non-awaited large batches (which may count rows first) still run before later calls', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform)
@@ -96,12 +76,7 @@ export default (it) => {
     expect(await last).toBeTruthy()
   })
 
-  it('two adapters on one file, both writing: no corruption', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('two adapters on one file, both writing: no corruption', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter: compat1, dbName } = await createFileAdapter(platform)
@@ -123,12 +98,7 @@ export default (it) => {
     cleanupDb(dbName, platform)
   })
 
-  it('two web adapters invalidate stale record caches after a committed write', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('two web adapters invalidate stale record caches after a committed write', async (_adapter, AdapterClass, _extra, platform) => {
     if (platform !== 'web') return
 
     const { adapter: compat1, dbName } = await createFileAdapter(platform)
@@ -150,7 +120,11 @@ export default (it) => {
     const { adapter: compat2 } = await openFileAdapter(dbName)
 
     const writePromise = compat1.batch(
-      Array.from({ length: 1000 }, (_, i) => ['create', 'tasks', { id: `t${i}`, text1: `task ${i}` }]),
+      Array.from({ length: 1000 }, (_, i) => [
+        'create',
+        'tasks',
+        { id: `t${i}`, text1: `task ${i}` },
+      ]),
     )
     const readPromise = compat2.count(taskQuery())
     const [writeResult, readResult] = await Promise.allSettled([writePromise, readPromise])
@@ -163,12 +137,7 @@ export default (it) => {
     cleanupDb(dbName, platform)
   })
 
-  it('two adapters with usesExclusiveLocking: true, both writing', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('two adapters with usesExclusiveLocking: true, both writing', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
     if (platform === 'web') {
       expect(

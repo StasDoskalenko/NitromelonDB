@@ -34,7 +34,7 @@ class FakeSqliteApi {
           if (index >= parts.length) return { done: true }
           const id = this.nextStatement++
           const partSql = parts[index++]
-          const rows = /^select/i.test(partSql) ? this.pendingRows.shift() ?? [] : null
+          const rows = /^select/i.test(partSql) ? (this.pendingRows.shift() ?? []) : null
           this.statementsById.set(id, { sql: partSql, args: [], rows, rowIndex: 0, columns: [] })
           return { done: false, value: id }
         },
@@ -126,9 +126,7 @@ describe('wa-sqlite DatabaseDriver contract', () => {
 
   it('normalizes booleans, commits batches, and changes cache only after commit', async () => {
     const { api, driver } = makeDriver()
-    await driver.batch([
-      [1, 'tasks', 'insert into tasks values (?, ?)', [['a', false]]],
-    ])
+    await driver.batch([[1, 'tasks', 'insert into tasks values (?, ?)', [['a', false]]]])
 
     expect(api.executed.map(({ sql }) => sql)).toEqual([
       'BEGIN EXCLUSIVE TRANSACTION',
@@ -141,9 +139,7 @@ describe('wa-sqlite DatabaseDriver contract', () => {
     expect(await driver.find('tasks', 'a')).toBeNull()
 
     await expect(
-      driver.batch([
-        [1, 'tasks', 'insert into missing_table values (?)', [['b']]],
-      ]),
+      driver.batch([[1, 'tasks', 'insert into missing_table values (?)', [['b']]]]),
     ).rejects.toThrow('no such table')
     expect(await driver.find('tasks', 'b')).toBeNull()
     expect(api.executed.some(({ sql }) => sql === 'ROLLBACK TRANSACTION')).toBe(true)

@@ -199,8 +199,10 @@ const concatRawQueries = (queries: LokiRawQuery[]): LokiRawQuery => {
   }
 }
 
-const encodeRootConditions = (associations: QueryAssociation[], conditions: Where[]): LokiRawQuery =>
-  concatRawQueries(encodeConditions(associations, conditions))
+const encodeRootConditions = (
+  associations: QueryAssociation[],
+  conditions: Where[],
+): LokiRawQuery => concatRawQueries(encodeConditions(associations, conditions))
 
 const encodeJoin = (associations: QueryAssociation[], on: On): LokiRawQuery => {
   const { table, conditions } = on
