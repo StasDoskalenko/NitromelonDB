@@ -116,6 +116,11 @@ std::unordered_map<std::string, std::string> Database::loadFromSync(int jsonId, 
                         SqliteStatement statement(stmt);
 
                         for (ondemand::object record : records) {
+                            // Start every record from a clean slate: sqlite3_reset keeps bindings, so
+                            // without this a record with no `id` would reuse the previous record's id.
+                            sqlite3_clear_bindings(stmt);
+                            bool idBound = false;
+
                             for (auto column : tableSchemaArray) {
                                 auto argumentsIdx = column.index + 2;
                                 if (column.isOptional) {
@@ -138,8 +143,13 @@ std::unordered_map<std::string, std::string> Database::loadFromSync(int jsonId, 
                                 auto value = valueField.value();
 
                                 if (key == "id") {
+                                    ondemand::json_type idType = value.type();
+                                    if (idType != ondemand::json_type::string) {
+                                        throw std::runtime_error("expected sync record id to be a string");
+                                    }
                                     std::string_view idView = value;
                                     sqlite3_bind_text(stmt, 1, idView.data(), (int) idView.length(), SQLITE_STATIC);
+                                    idBound = true;
                                     continue;
                                 }
 
@@ -163,6 +173,10 @@ std::unordered_map<std::string, std::string> Database::loadFromSync(int jsonId, 
                                 } catch (const std::out_of_range &ex) {
                                     continue;
                                 }
+                            }
+
+                            if (!idBound) {
+                                throw std::runtime_error("expected sync record id to be a string");
                             }
 
                             executeUpdate(stmt);
