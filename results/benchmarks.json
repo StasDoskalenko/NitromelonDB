@@ -10588,5 +10588,26 @@
         "stress": 5
       }
     }
+  },
+  {
+    "sha": "7d9355744cf96b9d9a0584e071cc12411750b7fd",
+    "date": "2026-12-08T06:11:22.922Z",
+    "prNumber": 293,
+    "subject": "style: format src with Prettier 3.9.6 and check formatting in CI (#293)",
+    "android": {
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 20.3,
+      "ram": 179,
+      "fps": 55.1
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 95,
+      "cpu": 22.6,
+      "ram": 178,
+      "fps": 54.5
+    }
   }
 ]
