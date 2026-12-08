@@ -10033,5 +10033,18 @@
       "ram": 178,
       "fps": 54.2
     }
+  },
+  {
+    "sha": "bc319449f0601b9e21f7c1534b06e28f75e4af11",
+    "date": "2026-12-08T04:03:01.523Z",
+    "prNumber": 302,
+    "subject": "chore(ios-test): bump the NitromelonDB pod to 0.33.0-beta.1 (#302)",
+    "android": {
+      "iterationCount": 5,
+      "score": 97,
+      "cpu": 18.6,
+      "ram": 180,
+      "fps": 55.8
+    }
   }
 ]
