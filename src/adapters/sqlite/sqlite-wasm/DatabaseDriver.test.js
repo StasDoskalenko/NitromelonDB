@@ -195,6 +195,25 @@ describe('wa-sqlite DatabaseDriver contract', () => {
     expect(api.executed.map(({ sql }) => sql)).toContain('ROLLBACK TRANSACTION')
   })
 
+  it.each([
+    ['the first record has no id', [{ name: 'no id' }]],
+    ['a later record has no id', [{ id: 'a', name: 'has id' }, { name: 'no id' }]],
+    ['a record has a non-string id', [{ id: 'a' }, { id: 42 }]],
+  ])('rejects sync JSON when %s, and rolls back', async (_label, created) => {
+    const { api, driver } = makeDriver()
+    await expect(
+      driver.unsafeLoadFromSync(
+        JSON.stringify({ changes: { tasks: { created } } }),
+        { tables: { tasks: { columnArray: [{ name: 'name', type: 'string' }] } } },
+        '',
+        '',
+      ),
+    ).rejects.toThrow('expected sync record id to be a string')
+    const sqls = api.executed.map(({ sql }) => sql)
+    expect(sqls).toContain('ROLLBACK TRANSACTION')
+    expect(sqls).not.toContain('COMMIT TRANSACTION')
+  })
+
   describe('destroyMatching', () => {
     it('resolves ids via the given select, applies the derived-table mutation, and evicts them from cache', async () => {
       const { api, driver } = makeDriver()

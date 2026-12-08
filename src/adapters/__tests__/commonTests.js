@@ -873,6 +873,24 @@ export default () => {
       loadFromSync({ changes: { tasks: { wat: [] } } }),
       'bad changeset field',
     )
+
+    // A record without a string id is rejected, and the whole load rolls back.
+    // Covers the first record (no earlier id to reuse) and a later one (an earlier
+    // record's id must not leak into it).
+    const rowsBefore = await adapter.unsafeQueryRaw(query)
+    const missingIdChangesets = [
+      [{ str: 'no id' }],
+      [{ id: 'y1', str: 'has id' }, { str: 'no id' }],
+      [{ id: 'y2' }, { id: 42 }],
+      [{ id: null }],
+    ]
+    for (const created of missingIdChangesets) {
+      await expectToRejectWithMessage(
+        loadFromSync({ changes: { sync_tests: { created } } }),
+        'expected sync record id to be a string',
+      )
+      expect(await adapter.unsafeQueryRaw(query)).toEqual(rowsBefore)
+    }
   })
   it(`can return residual JSON from sync JSON`, async (adapter, AdapterClass, _extraAdapterOptions) => {
     if (!(
