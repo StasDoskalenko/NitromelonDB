@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/platform/NitroLogger.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/platform/NitroLogger.hpp

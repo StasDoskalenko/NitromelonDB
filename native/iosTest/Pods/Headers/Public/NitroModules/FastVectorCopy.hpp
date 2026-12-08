@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/utils/FastVectorCopy.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/utils/FastVectorCopy.hpp

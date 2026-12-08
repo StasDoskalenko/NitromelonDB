@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/utils/PropNameIDCache.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/utils/PropNameIDCache.hpp

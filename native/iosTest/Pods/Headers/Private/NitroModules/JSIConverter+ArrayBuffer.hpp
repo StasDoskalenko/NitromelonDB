@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/jsi/JSIConverter+ArrayBuffer.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/jsi/JSIConverter+ArrayBuffer.hpp

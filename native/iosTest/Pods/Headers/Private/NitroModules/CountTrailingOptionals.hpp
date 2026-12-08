@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/templates/CountTrailingOptionals.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/templates/CountTrailingOptionals.hpp

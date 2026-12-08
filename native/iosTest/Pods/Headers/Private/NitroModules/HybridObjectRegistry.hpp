@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/registry/HybridObjectRegistry.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/registry/HybridObjectRegistry.hpp

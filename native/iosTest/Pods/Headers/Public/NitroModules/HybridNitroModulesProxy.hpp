@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/entrypoint/HybridNitroModulesProxy.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/entrypoint/HybridNitroModulesProxy.hpp

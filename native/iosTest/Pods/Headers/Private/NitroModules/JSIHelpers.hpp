@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/jsi/JSIHelpers.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/jsi/JSIHelpers.hpp

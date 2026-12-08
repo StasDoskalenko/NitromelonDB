@@ -1,1 +1,1 @@
-../../../../../../node_modules/react-native-nitro-modules/cpp/templates/InstanceMethod.hpp
+../../../../../../node_modules/react-native-nitro-modules/cpp/core/templates/InstanceMethod.hpp
