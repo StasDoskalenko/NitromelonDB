@@ -4,18 +4,13 @@
 //
 // Wall-clock time of one simple-query observer processing a change set, comparing:
 //   - "old": indexOf + splice per changed record (legacyProcessChangeSet.js)
-//   - "new": Set membership + one compaction pass per change set (processChangeSet.ts)
-// All records match the query, as in an unfiltered list screen during a pull. "new" includes
-// building the Set. Best of 3 runs.
+//   - "new": Set membership; few removals spliced, many removals compacted in one pass
+//     (processChangeSet.ts)
+// All records match the query, as in an unfiltered list screen during a pull. "new" excludes the
+// Set build, which each observer pays once, on its first change set; "set build" shows that cost.
+// Best of 5 runs.
 //
-// Sample output (Apple Silicon Mac, Node, under Jest; your numbers will vary):
-//   | scenario                | records | old (ms) | new (ms) |
-//   | created into empty list |   10000 |     15.1 |      1.7 |
-//   | created into empty list |   50000 |    426.2 |      9.9 |
-//   | updated, all in list    |   10000 |     11.6 |      0.5 |
-//   | updated, all in list    |   50000 |    381.9 |      3.0 |
-//   | destroyed, all in list  |   10000 |      9.1 |      0.7 |
-//   | destroyed, all in list  |   50000 |    429.2 |      5.6 |
+// Sample output (Apple Silicon Mac, Node, under Jest; your numbers will vary): see the PR.
 
 import processChangeSet from '../processChangeSet'
 import legacyProcessChangeSet from './legacyProcessChangeSet'
@@ -45,6 +40,11 @@ const scenarios = {
     const initial = makeRecords('i', n)
     return { initial, changes: () => initial.map((record) => ({ record, type: 'destroyed' })) }
   },
+  // one record in the middle of the list destroyed (the common single delete)
+  'one destroyed from list': (n) => {
+    const initial = makeRecords('i', n)
+    return { initial, changes: () => [{ record: initial[n >> 1], type: 'destroyed' }] }
+  },
 }
 
 const time = (fn) => {
@@ -55,27 +55,36 @@ const time = (fn) => {
 
 const measure = (scenario, n, impl) => {
   const runs = []
-  for (let i = 0; i < 3; i += 1) {
+  for (let i = 0; i < 5; i += 1) {
     const { initial, changes } = scenario(n)
     const changeSet = changes()
     const records = initial.slice()
-    runs.push(
-      impl === 'old'
-        ? time(() => legacyProcessChangeSet(changeSet, matcher, records))
-        : time(() => processChangeSet(changeSet, matcher, records, new Set(records))),
-    )
+    if (impl === 'old') {
+      runs.push(time(() => legacyProcessChangeSet(changeSet, matcher, records)))
+    } else if (impl === 'set') {
+      runs.push(time(() => new Set(records)))
+    } else {
+      const set = new Set(records)
+      runs.push(time(() => processChangeSet(changeSet, matcher, records, set)))
+    }
   }
   return Math.min(...runs)
 }
 
 describe('processChangeSet benchmark', () => {
   it('compares old and new', () => {
-    const lines = ['| scenario | records | old (ms) | new (ms) |', '| --- | ---: | ---: | ---: |']
+    const lines = [
+      '| scenario | records | old (ms) | new (ms) | set build, once (ms) |',
+      '| --- | ---: | ---: | ---: | ---: |',
+    ]
     Object.entries(scenarios).forEach(([name, scenario]) => {
       ;[10000, 50000].forEach((n) => {
         const oldMs = measure(scenario, n, 'old')
         const newMs = measure(scenario, n, 'new')
-        lines.push(`| ${name} | ${n} | ${oldMs.toFixed(1)} | ${newMs.toFixed(1)} |`)
+        const setMs = measure(scenario, n, 'set')
+        lines.push(
+          `| ${name} | ${n} | ${oldMs.toFixed(2)} | ${newMs.toFixed(2)} | ${setMs.toFixed(2)} |`,
+        )
       })
     })
     console.log(lines.join('\n'))

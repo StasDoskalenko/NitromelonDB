@@ -121,6 +121,37 @@ describe('processChangeSet', () => {
     expectInSync(result)
   })
 
+  it('keeps the array and the Set in step when the matcher throws mid change set', () => {
+    // Both the splice path (one removal) and the compaction path (many removals)
+    ;[1, 20].forEach((removalCount) => {
+      const list = []
+      for (let i = 0; i < removalCount + 2; i += 1) {
+        list.push(makeRecord(`r${i}`, 'foo'))
+      }
+      const added = makeRecord('added', 'foo')
+      const bad = makeRecord('bad', 'foo')
+      const records = list.slice()
+      const set = new Set(records)
+      const throwingMatcher = (raw) => {
+        if (raw.id === 'bad') {
+          throw new Error('matcher failed')
+        }
+        return matcher(raw)
+      }
+      const changeSet = [
+        ...list.slice(0, removalCount).map(destroyed),
+        created(added),
+        updated(bad),
+      ]
+      expect(() => processChangeSet(changeSet, throwingMatcher, records, set)).toThrow(
+        'matcher failed',
+      )
+      // Same as the old one-by-one version: changes before the throw are applied
+      expect(records).toEqual([...list.slice(removalCount), added])
+      expectInSync({ records, set })
+    })
+  })
+
   it('gives the same result as the old indexOf/splice implementation (randomized)', () => {
     // Small deterministic PRNG so failures are reproducible
     let seed = 42
@@ -132,7 +163,7 @@ describe('processChangeSet', () => {
 
     for (let round = 0; round < 300; round += 1) {
       const pool = []
-      for (let i = 0; i < 12; i += 1) {
+      for (let i = 0; i < 30; i += 1) {
         pool.push(makeRecord(`r${i}`, random() < 0.5 ? 'foo' : 'bar'))
       }
       const initial = pool.filter((record) => matcher(record._raw))
@@ -144,7 +175,9 @@ describe('processChangeSet', () => {
         // Each change carries the raw name to apply when it is processed, so both
         // implementations see the same sequence of record states
         const steps = []
-        const length = Math.floor(random() * 8)
+        // Up to 39 changes, so both the splice path (few removals) and the compaction path (many
+        // removals) are exercised
+        const length = Math.floor(random() * 40)
         for (let i = 0; i < length; i += 1) {
           steps.push({
             record: pick(pool),
