@@ -8,10 +8,18 @@
 
 ### Fixes
 
+- `Q.like` / `Q.notLike` now match the same records in observers and on LokiJS as SQLite does in fetches. Observers on every adapter (SQLite included) and the LokiJS adapter evaluate `LIKE` in JavaScript, and that matcher disagreed with SQLite, so an observed `Q.like` list could drift from a fresh fetch:
+  - Regex metacharacters are now literal. `Q.like('v1.2%')` no longer matches `'v1x2'`, and `+`, `[ab]`, `|`, `?`, `{}` and backslash mean themselves. A pattern with an unbalanced `(` or `[` (`Q.like('50(%')`) used to throw `Invalid regular expression` inside change notification after a write; it now matches.
+  - Case folding is ASCII-only, like SQLite's built-in `LIKE`: `Q.like('é%')` no longer matches `'École'` outside SQLite. (Behaviour change for LokiJS users who relied on Unicode case folding.)
+  - `_` matches exactly one character, emoji included, as in SQLite. Note that `Q.sanitizeLikeString` is unchanged and still turns an emoji into `__` (two characters), so a sanitized emoji does not find itself on any adapter.
+  - `Q.like` and `Q.notLike` never match `null` (or a missing value). `Q.like('%')` used to match `null` in observers, and LokiJS tested `null` / `undefined` as the strings `'null'` / `'undefined'`.
+
 ### Performance
 
 ### Changes
 
 ### Internal
+
+- `fast-check` is a new dev dependency, for a property test that compares the JavaScript `LIKE` matcher with better-sqlite3's `LIKE` on generated patterns and strings.
 
 - iOS test app (`native/iosTest`): moves to the UIScene life cycle. Apps built with the iOS 27 SDK (Xcode 27) fail at launch with "UIScene life cycle is required for apps built with this SDK", so `yarn test:ios` couldn't run there. The window and React Native now start in a new `SceneDelegate` (declared in `Info.plist` with `UIApplicationSceneManifest`), and `AppDelegate` only creates the React Native factory. Scenes are iOS 13+, so older Xcode and iOS versions keep working. Test app only, nothing in the published package changes

@@ -34,14 +34,18 @@ const handleLikeValue = (value: Value, defaultV: string): string =>
   typeof value === 'string' ? value : defaultV
 
 export const like: OperatorFunction = (left, right) => {
+  // Mimic SQLite behaviour: `NULL LIKE '%'` is NULL, not true
+  if (left == null) {
+    return false
+  }
   const leftV = handleLikeValue(left, '')
 
   return likeToRegexp(right as string).test(leftV)
 }
 
 export const notLike: OperatorFunction = (left, right) => {
-  // Mimic SQLite behaviour
-  if (left === null) {
+  // Mimic SQLite behaviour: `NULL NOT LIKE 'x'` is NULL, not true (a missing column is NULL too)
+  if (left == null) {
     return false
   }
   const leftV = handleLikeValue(left, '')

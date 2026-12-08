@@ -3,7 +3,7 @@ import * as Q from '../../QueryDescription'
 import encodeMatcher from './index'
 import canEncodeMatcher from './canEncode'
 
-import { matchTests, naughtyMatchTests } from '../../__tests__/databaseTests'
+import { matchTests, naughtyMatchTests, naughtyLikeMatchTests } from '../../__tests__/databaseTests'
 
 const mockModelClass = { table: 'tasks' }
 const mockCollection = { modelClass: mockModelClass }
@@ -63,6 +63,13 @@ describe('SQLite encodeMatcher', () => {
       testCase.nonMatching.forEach((nonMatchingRaw) => {
         expectFalse(matcher, nonMatchingRaw)
       })
+    })
+  })
+  it('passes big-list-of-naughty-string matches as Q.like patterns', () => {
+    naughtyLikeMatchTests.forEach((testCase) => {
+      const matcher = makeMatcher(testCase.query)
+      testCase.matching.forEach((matchingRaw) => expectTrue(matcher, matchingRaw))
+      testCase.nonMatching.forEach((nonMatchingRaw) => expectFalse(matcher, nonMatchingRaw))
     })
   })
   it('throws on queries it cannot encode', () => {
