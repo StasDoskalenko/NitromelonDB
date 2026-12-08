@@ -693,6 +693,19 @@ matchTest({
   ],
 })
 matchTest({
+  name: 'matches like sanitized, with an emoji (one `_` per character)',
+  query: [Q.where('text1', Q.like(`%${Q.sanitizeLikeString('😀 party')}%`))],
+  matching: [
+    { id: 'm1', text1: '😀 party' },
+    { id: 'm2', text1: 'big 🎉 party!' },
+  ],
+  nonMatching: [
+    { id: 'n1', text1: 'party' },
+    { id: 'n2', text1: ' party' },
+    { id: 'n3', text1: null },
+  ],
+})
+matchTest({
   name: 'matches like sanitized (%(value,)%)',
   query: [Q.where('text1', Q.like(`%${Q.sanitizeLikeString('commodo,')}%`))],
   matching: [
@@ -770,16 +783,6 @@ matchTest({
     { id: 'n1', text1: 'ac' },
     { id: 'n2', text1: 'a😀😀c' },
     { id: 'n3', text1: 'abbc' },
-  ],
-})
-matchTest({
-  name: 'matches like sanitized (emoji)',
-  // sanitizeLikeString turns each UTF-16 unit into `_`, so '😀' becomes '__': two characters
-  query: [Q.where('text1', Q.like(`%${Q.sanitizeLikeString('😀')}%`))],
-  matching: [{ id: 'm1', text1: 'ab' }],
-  nonMatching: [
-    { id: 'n1', text1: '😀' },
-    { id: 'n2', text1: 'a' },
   ],
 })
 matchTest({

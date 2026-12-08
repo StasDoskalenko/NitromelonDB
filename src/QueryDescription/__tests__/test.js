@@ -516,6 +516,11 @@ describe('buildQueryDescription', () => {
       process.env.NODE_ENV = env
     }
   })
+  it('sanitizes LIKE strings to one `_` per character', () => {
+    expect(Q.sanitizeLikeString('lorem_ipsum%50.*')).toBe('lorem_ipsum_50__')
+    expect(Q.sanitizeLikeString('😀 party')).toBe('__party')
+    expect(Q.sanitizeLikeString('École')).toBe('_cole')
+  })
   it('catches bad types', () => {
     expect(() => Q.eq({})).toThrow('Invalid value passed to query')
     expect(() => Q.where('foo', undefined)).toThrow('undefined')

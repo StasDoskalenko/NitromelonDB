@@ -72,6 +72,11 @@ const cases = [
   ['_', '\ud800', true],
   ['\ud800', 'a', false],
   ['😀', '\ud83d', false],
+  // ...and so do the noncharacters U+FFFE / U+FFFF
+  ['\ufffd', '\ufffe', true],
+  ['\uffff', '\ud800', true],
+  ['a\ufffe', 'A\uffff', true],
+  ['\ufffe', '\ufffc', false],
 ]
 
 describe('likeToRegexp', () => {
@@ -116,6 +121,8 @@ describe('likeToRegexp', () => {
     '\ud800',
     '\udc00',
     '�',
+    '\ufffe',
+    '\uffff',
   )
   const anyChar = fc.oneof(
     { weight: 4, arbitrary: interestingChar },

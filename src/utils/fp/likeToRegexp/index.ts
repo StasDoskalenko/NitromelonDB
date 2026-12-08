@@ -11,21 +11,22 @@
 //   or `Q.like('v1.2%')` mean what they say and never throw.
 // - Case folding is ASCII-only: `a` matches `A`, but `é` does not match `É`.
 // - Text stops at the first NUL character, in both the pattern and the value.
-// - Lone UTF-16 surrogates reach SQLite as U+FFFD, so they are all equal to each other and to U+FFFD.
+// - SQLite reads lone UTF-16 surrogates and the noncharacters U+FFFE / U+FFFF as U+FFFD
+//   (`sqlite3Utf8Read`), so they are all equal to each other and to U+FFFD.
 //
 // There is no ESCAPE character: WatermelonDB never emits an `ESCAPE` clause.
 
 const syntaxCharacters = '^$\\.*+?()[]{}|/'
 const anyCharacter = '[^\\0]'
-const anyLoneSurrogate = '[\\ufffd\\ud800-\\udfff]'
+const anyReplacedCharacter = '[\\ud800-\\udfff\\ufffd-\\uffff]'
 
-function isLoneSurrogate(char: string): boolean {
+function isReplacedCharacter(char: string): boolean {
   // `for…of` yields a surrogate pair as one two-unit string, so a one-unit surrogate is lone
   if (char.length !== 1) {
     return false
   }
   const code = char.charCodeAt(0)
-  return code >= 0xd800 && code <= 0xdfff
+  return (code >= 0xd800 && code <= 0xdfff) || code >= 0xfffd
 }
 
 function encodeCharacter(char: string): string {
@@ -35,8 +36,8 @@ function encodeCharacter(char: string): string {
     return anyCharacter
   } else if (/^[a-zA-Z]$/.test(char)) {
     return `[${char.toLowerCase()}${char.toUpperCase()}]`
-  } else if (char === '�' || isLoneSurrogate(char)) {
-    return anyLoneSurrogate
+  } else if (isReplacedCharacter(char)) {
+    return anyReplacedCharacter
   } else if (syntaxCharacters.includes(char)) {
     return `\\${char}`
   }
