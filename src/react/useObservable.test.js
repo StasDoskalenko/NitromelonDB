@@ -53,7 +53,7 @@ describe('useObservable', () => {
     expect(result.current[1]).toEqual({ hasEmitted: true, error })
   })
 
-  it('interops with this library\'s Rx-based .observe() (model)', async () => {
+  it("interops with this library's Rx-based .observe() (model)", async () => {
     const { database, tasks } = mockDatabase()
     const task = await database.write(() => tasks.create((t) => (t.name = 'A')))
 

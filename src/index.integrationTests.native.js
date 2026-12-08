@@ -54,7 +54,10 @@ if (openPlayground) {
           const name = result.message || result.title || result.name || 'test'
           const error = result.error
           const errText =
-            (error && error.message) || (typeof error === 'string' ? error : '') || result.reason || ''
+            (error && error.message) ||
+            (typeof error === 'string' ? error : '') ||
+            result.reason ||
+            ''
           return errText ? `${name}: ${errText}` : name
         })
         .join(' | ')
@@ -81,7 +84,11 @@ if (openPlayground) {
             </Text>
           ) : null}
           {status === 'done' ? (
-            <Text testID="NitromelonTesterStatus" accessible style={{ fontSize: 30, color: 'green' }}>
+            <Text
+              testID="NitromelonTesterStatus"
+              accessible
+              style={{ fontSize: 30, color: 'green' }}
+            >
               Done
             </Text>
           ) : null}

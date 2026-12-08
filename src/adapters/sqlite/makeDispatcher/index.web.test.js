@@ -151,10 +151,7 @@ describe('wa-sqlite web dispatcher', () => {
 
     const setUp = jest.fn()
     dispatcher.call('setUpWithSchema', ['test', 'create table tasks (id);', 1], setUp)
-    expect(worker.requests.map(({ method }) => method)).toEqual([
-      'initialize',
-      'setUpWithSchema',
-    ])
+    expect(worker.requests.map(({ method }) => method)).toEqual(['initialize', 'setUpWithSchema'])
 
     worker.emitResponse(2, undefined)
     await Promise.resolve()
