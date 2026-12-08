@@ -70,7 +70,8 @@ async function getLokiAdapter(options: LokiAdapterOptions): Promise<unknown> {
         : (require('lokijs/src/incremental-indexeddb-adapter') as IncrementalIDBAdapterConstructor)
       return new IncrementalIDBAdapter(extraIncrementalIDBOptions)
     }
-    const LokiIndexedAdapter = require('lokijs/src/loki-indexed-adapter') as LokiIndexedAdapterConstructor
+    const LokiIndexedAdapter =
+      require('lokijs/src/loki-indexed-adapter') as LokiIndexedAdapterConstructor
     return new LokiIndexedAdapter(dbName)
   }
 

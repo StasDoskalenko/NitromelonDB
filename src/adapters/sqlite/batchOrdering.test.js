@@ -35,7 +35,8 @@ async function adapterWith(dispatcher, dispatcherType) {
   return adapter
 }
 
-const dropsIndices = (batchCall) => batchCall.args[0].some(([, , sql]) => sql.startsWith('drop index'))
+const dropsIndices = (batchCall) =>
+  batchCall.args[0].some(([, , sql]) => sql.startsWith('drop index'))
 
 describe('SQLiteAdapter large batch ordering', () => {
   it('web: sends the batch immediately, before a read issued right after it, and never reindexes', async () => {

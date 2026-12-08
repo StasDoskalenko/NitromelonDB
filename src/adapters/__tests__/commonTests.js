@@ -34,9 +34,7 @@ class BadModel extends Model {
 // adapter's stable public dispatcher discriminator when identifying SQLite.
 const isSQLiteAdapter = (adapter, AdapterClass) =>
   AdapterClass.name === 'SQLiteAdapter' ||
-  ['nitro', 'asynchronous', 'wa-sqlite'].includes(
-    adapter.underlyingAdapter?.dispatcherType,
-  )
+  ['nitro', 'asynchronous', 'wa-sqlite'].includes(adapter.underlyingAdapter?.dispatcherType)
 
 const withTestDatabaseSuffix = (options, suffix) => {
   const { dbName } = options
@@ -90,12 +88,11 @@ export default () => {
     ).not.toThrow()
 
     // Empty migrations only allowed if version 1
-    expect(
-      () =>
-        makeAdapter({
-          schema: { ...testSchema, version: 1 },
-          migrations: schemaMigrations({ migrations: [] }),
-        }),
+    expect(() =>
+      makeAdapter({
+        schema: { ...testSchema, version: 1 },
+        migrations: schemaMigrations({ migrations: [] }),
+      }),
     ).not.toThrow()
     expect(() => adapterWithRealMigrations([])).toThrow(/Missing migration/)
 
@@ -776,12 +773,10 @@ export default () => {
     expect(await queryAll()).toHaveLength(1)
   })
   it(`can unsafely load from sync JSON`, async (adapter, AdapterClass, _extraAdapterOptions) => {
-    if (
-      !(
-        isSQLiteAdapter(adapter, AdapterClass) &&
-        adapter.underlyingAdapter._dispatcherType !== 'asynchronous'
-      )
-    ) {
+    if (!(
+      isSQLiteAdapter(adapter, AdapterClass) &&
+      adapter.underlyingAdapter._dispatcherType !== 'asynchronous'
+    )) {
       await expectToRejectWithMessage(
         adapter.unsafeLoadFromSync(0),
         'unsafeLoadFromSync unavailable',
@@ -880,12 +875,10 @@ export default () => {
     )
   })
   it(`can return residual JSON from sync JSON`, async (adapter, AdapterClass, _extraAdapterOptions) => {
-    if (
-      !(
-        isSQLiteAdapter(adapter, AdapterClass) &&
-        adapter.underlyingAdapter._dispatcherType !== 'asynchronous'
-      )
-    ) {
+    if (!(
+      isSQLiteAdapter(adapter, AdapterClass) &&
+      adapter.underlyingAdapter._dispatcherType !== 'asynchronous'
+    )) {
       await expectToRejectWithMessage(
         adapter.unsafeLoadFromSync(0),
         'unsafeLoadFromSync unavailable',
@@ -909,12 +902,10 @@ export default () => {
     await check({ _naughty: { '_naughty\n{\0': 'yes' } })
   })
   it(`destroys provided jsons after being used`, async (adapter, AdapterClass, _extraAdapterOptions) => {
-    if (
-      !(
-        isSQLiteAdapter(adapter, AdapterClass) &&
-        adapter.underlyingAdapter._dispatcherType !== 'asynchronous'
-      )
-    ) {
+    if (!(
+      isSQLiteAdapter(adapter, AdapterClass) &&
+      adapter.underlyingAdapter._dispatcherType !== 'asynchronous'
+    )) {
       await expectToRejectWithMessage(
         adapter.provideSyncJson(0, '{}'),
         'provideSyncJson unavailable',
@@ -1545,7 +1536,9 @@ export default () => {
         schema: testSchemaV1,
         migrations: schemaMigrations({ migrations: [] }),
         ...withTestDatabaseSuffix(extraAdapterOptions, 'sequential-migrations'),
-        ...(AdapterClass.name === 'LokiJSAdapter' ? { useWebWorker: false, useIncrementalIndexedDB: false } : {}),
+        ...(AdapterClass.name === 'LokiJSAdapter'
+          ? { useWebWorker: false, useIncrementalIndexedDB: false }
+          : {}),
       }),
     )
 
@@ -1560,7 +1553,12 @@ export default () => {
       tables: [tableSchema({ name: 'tasks', columns: taskColumnsV2 })],
     })
     const migrationsV2 = schemaMigrations({
-      migrations: [{ toVersion: 2, steps: [addColumns({ table: 'tasks', columns: [{ name: 'text2', type: 'string' }] })] }],
+      migrations: [
+        {
+          toVersion: 2,
+          steps: [addColumns({ table: 'tasks', columns: [{ name: 'text2', type: 'string' }] })],
+        },
+      ],
     })
     adapter = await adapter.testClone({
       schema: testSchemaV2,
@@ -1579,7 +1577,12 @@ export default () => {
       tables: [tableSchema({ name: 'tasks', columns: taskColumnsV3 })],
     })
     const migrationsV3 = schemaMigrations({
-      migrations: [{ toVersion: 3, steps: [addColumns({ table: 'tasks', columns: [{ name: 'bool1', type: 'boolean' }] })] }],
+      migrations: [
+        {
+          toVersion: 3,
+          steps: [addColumns({ table: 'tasks', columns: [{ name: 'bool1', type: 'boolean' }] })],
+        },
+      ],
     })
     adapter = await adapter.testClone({
       schema: testSchemaV3,
@@ -1597,7 +1600,12 @@ export default () => {
       tables: [tableSchema({ name: 'tasks', columns: taskColumnsV4 })],
     })
     const migrationsV4 = schemaMigrations({
-      migrations: [{ toVersion: 4, steps: [addColumns({ table: 'tasks', columns: [{ name: 'order', type: 'number' }] })] }],
+      migrations: [
+        {
+          toVersion: 4,
+          steps: [addColumns({ table: 'tasks', columns: [{ name: 'order', type: 'number' }] })],
+        },
+      ],
     })
     adapter = await adapter.testClone({
       schema: testSchemaV4,
@@ -1611,11 +1619,7 @@ export default () => {
   })
 
   // M2: Sequential hops stepping one version at a time across reopen
-  it('migrates database through sequential hops, stepping one version at a time across reopen', async (
-    _adapter,
-    AdapterClass,
-    extraAdapterOptions,
-  ) => {
+  it('migrates database through sequential hops, stepping one version at a time across reopen', async (_adapter, AdapterClass, extraAdapterOptions) => {
     // Start at v1
     const taskColumnsV1 = [{ name: 'text1', type: 'string' }]
     const testSchemaV1 = appSchema({
@@ -1628,7 +1632,9 @@ export default () => {
         schema: testSchemaV1,
         migrations: schemaMigrations({ migrations: [] }),
         ...withTestDatabaseSuffix(extraAdapterOptions, 'reopen-migrations'),
-        ...(AdapterClass.name === 'LokiJSAdapter' ? { useWebWorker: false, useIncrementalIndexedDB: false } : {}),
+        ...(AdapterClass.name === 'LokiJSAdapter'
+          ? { useWebWorker: false, useIncrementalIndexedDB: false }
+          : {}),
       }),
     )
 
@@ -1641,7 +1647,12 @@ export default () => {
       tables: [tableSchema({ name: 'tasks', columns: taskColumnsV2 })],
     })
     const migrationsV2 = schemaMigrations({
-      migrations: [{ toVersion: 2, steps: [addColumns({ table: 'tasks', columns: [{ name: 'text2', type: 'string' }] })] }],
+      migrations: [
+        {
+          toVersion: 2,
+          steps: [addColumns({ table: 'tasks', columns: [{ name: 'text2', type: 'string' }] })],
+        },
+      ],
     })
     adapter = await adapter.testClone({
       schema: testSchemaV2,
@@ -1656,7 +1667,12 @@ export default () => {
       tables: [tableSchema({ name: 'tasks', columns: taskColumnsV3 })],
     })
     const migrationsV3 = schemaMigrations({
-      migrations: [{ toVersion: 3, steps: [addColumns({ table: 'tasks', columns: [{ name: 'bool1', type: 'boolean' }] })] }],
+      migrations: [
+        {
+          toVersion: 3,
+          steps: [addColumns({ table: 'tasks', columns: [{ name: 'bool1', type: 'boolean' }] })],
+        },
+      ],
     })
     adapter = await adapter.testClone({
       schema: testSchemaV3,
@@ -1671,7 +1687,12 @@ export default () => {
       tables: [tableSchema({ name: 'tasks', columns: taskColumnsV4 })],
     })
     const migrationsV4 = schemaMigrations({
-      migrations: [{ toVersion: 4, steps: [addColumns({ table: 'tasks', columns: [{ name: 'order', type: 'number' }] })] }],
+      migrations: [
+        {
+          toVersion: 4,
+          steps: [addColumns({ table: 'tasks', columns: [{ name: 'order', type: 'number' }] })],
+        },
+      ],
     })
     adapter = await adapter.testClone({
       schema: testSchemaV4,
@@ -1712,7 +1733,12 @@ export default () => {
       ],
     })
     const migrationsV2 = schemaMigrations({
-      migrations: [{ toVersion: 2, steps: [createTable({ name: 'projects', columns: [{ name: 'title', type: 'string' }] })] }],
+      migrations: [
+        {
+          toVersion: 2,
+          steps: [createTable({ name: 'projects', columns: [{ name: 'title', type: 'string' }] })],
+        },
+      ],
     })
 
     adapter = await adapter.testClone({

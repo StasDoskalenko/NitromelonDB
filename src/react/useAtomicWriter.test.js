@@ -14,9 +14,7 @@ describe('useAtomicWriter', () => {
   let wrapper
   beforeEach(() => {
     ;({ database, tasks } = mockDatabase())
-    wrapper = ({ children }) => (
-      <DatabaseProvider database={database}>{children}</DatabaseProvider>
-    )
+    wrapper = ({ children }) => <DatabaseProvider database={database}>{children}</DatabaseProvider>
   })
 
   it('updates the record when one is passed in', async () => {
@@ -60,10 +58,9 @@ describe('useAtomicWriter', () => {
   })
 
   it('also creates when record is null', async () => {
-    const { result } = renderHook(
-      () => useAtomicWriter(MockTask, null, (t) => (t.name = 'X')),
-      { wrapper },
-    )
+    const { result } = renderHook(() => useAtomicWriter(MockTask, null, (t) => (t.name = 'X')), {
+      wrapper,
+    })
     const [run] = result.current
 
     let created
@@ -148,9 +145,7 @@ describe('useAtomicWriter', () => {
   })
 
   it('keeps the same callback identity when modelClass/record are unchanged, and gets a new one when record changes', async () => {
-    const [taskA, taskB] = await database.write(() =>
-      Promise.all([tasks.create(), tasks.create()]),
-    )
+    const [taskA, taskB] = await database.write(() => Promise.all([tasks.create(), tasks.create()]))
 
     const { result, rerender } = renderHook(
       ({ task }) => useAtomicWriter(MockTask, task, () => {}),

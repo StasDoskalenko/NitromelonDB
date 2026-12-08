@@ -6,12 +6,7 @@ import { createFileAdapter, cleanupDb, assertDbExists } from './helpers'
  * Cleanup tests that require a file-backed database.
  */
 export default (it) => {
-  it('unsafeResetDatabase on file-backed database empties and reopens cleanly', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('unsafeResetDatabase on file-backed database empties and reopens cleanly', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform)
@@ -29,12 +24,7 @@ export default (it) => {
     expect(await reopenedAdapter.count(taskQuery())).toBe(1)
   })
 
-  it('after reset, database file is clean and re-usable', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('after reset, database file is clean and re-usable', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform)
@@ -46,12 +36,7 @@ export default (it) => {
     expect(await reopenedAdapter.count(taskQuery())).toBe(1)
   })
 
-  it('unsafeResetDatabase against native SQLite works correctly', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('unsafeResetDatabase against native SQLite works correctly', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform)
@@ -60,12 +45,7 @@ export default (it) => {
     expect(await adapter.count(taskQuery())).toBe(0)
   })
 
-  it("repeated create-write-reset cycles (×20) don't leak handles", async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it("repeated create-write-reset cycles (×20) don't leak handles", async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform)
@@ -77,12 +57,7 @@ export default (it) => {
     }
   })
 
-  it('a connection opened after a reset sees an empty database', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('a connection opened after a reset sees an empty database', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter, dbName } = await createFileAdapter(platform)

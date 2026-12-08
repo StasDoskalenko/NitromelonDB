@@ -7,12 +7,7 @@ import { createFileAdapter } from './helpers'
  * Large batch tests that require a file-backed database.
  */
 export default (it) => {
-  it('large create batch (10k records) all present and findable after reopen', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('large create batch (10k records) all present and findable after reopen', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform)
@@ -33,12 +28,7 @@ export default (it) => {
     }
   })
 
-  it('drops and recreates indices only when a batch is at least as big as the table', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('drops and recreates indices only when a batch is at least as big as the table', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform)
@@ -75,7 +65,9 @@ export default (it) => {
       await adapter.unsafeQueryRaw({
         table: 'tasks',
         description: Q.buildQueryDescription([
-          Q.unsafeSqlQuery(`select name from sqlite_master where type = 'index' and tbl_name = 'tasks'`),
+          Q.unsafeSqlQuery(
+            `select name from sqlite_master where type = 'index' and tbl_name = 'tasks'`,
+          ),
         ]),
         associations: [],
       })
@@ -83,12 +75,7 @@ export default (it) => {
     expect(indices).toEqual(expect.arrayContaining(['tasks__status']))
   })
 
-  it('large delete batch (10k destroyPermanently) removes all records', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('large delete batch (10k destroyPermanently) removes all records', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform)
@@ -99,12 +86,7 @@ export default (it) => {
     expect(await adapter.count(taskQuery())).toBe(0)
   })
 
-  it('large destroyMatching (10k records) removes only matching records', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('large destroyMatching (10k records) removes only matching records', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform)
@@ -124,12 +106,7 @@ export default (it) => {
     expect(await adapter.count(taskQuery())).toBe(records.length - matchingCount)
   })
 
-  it('large destroyMatching with no conditions clears the whole table via one statement', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('large destroyMatching with no conditions clears the whole table via one statement', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform)
@@ -143,18 +120,17 @@ export default (it) => {
     expect(await adapter.count(taskQuery())).toBe(0)
   })
 
-  it('large batch triggers index-recreation path and indices remain valid', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('large batch triggers index-recreation path and indices remain valid', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform)
 
     await adapter.batch(
-      Array.from({ length: 500 }, (_, i) => ['create', 'tasks', { id: `t${i}`, text1: `task ${i}` }]),
+      Array.from({ length: 500 }, (_, i) => [
+        'create',
+        'tasks',
+        { id: `t${i}`, text1: `task ${i}` },
+      ]),
     )
     await adapter.batch(
       Array.from({ length: 1000 }, (_, i) => ['markAsDeleted', 'tasks', `t${i % 500}`]),
@@ -171,12 +147,7 @@ export default (it) => {
     expect(await adapter.queryIds(taskQuery())).toEqual(expect.arrayContaining(['new1', 'new2']))
   })
 
-  it("sequential large batches (5 × 2k) don't fail with statement limits", async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it("sequential large batches (5 × 2k) don't fail with statement limits", async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform)

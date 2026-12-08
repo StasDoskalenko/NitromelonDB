@@ -6,7 +6,7 @@ export type HOC<BaseProps, EnhancedProps> = (
 
 type Factory<P> = (props: P) => ReactElement | null
 
-let _createFactory = <P,>(Component: ComponentType<P>): Factory<P> => {
+let _createFactory = <P>(Component: ComponentType<P>): Factory<P> => {
   // eslint-disable-next-line react/function-component-definition, react/display-name
   return (props: P) => createElement(Component as never, props as never)
 }
