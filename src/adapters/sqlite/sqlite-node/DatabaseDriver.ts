@@ -153,7 +153,11 @@ class DatabaseDriver {
     return results[0]
   }
 
-  cachedQuery(table: string, query: string, args: SQLiteArg[]): Array<string | Record<string, unknown>> {
+  cachedQuery(
+    table: string,
+    query: string,
+    args: SQLiteArg[],
+  ): Array<string | Record<string, unknown>> {
     const results = this.database.queryRaw(query, fixArgs(args, this.storeWholeNumbersAsIntegers))
     return results.map((row) => {
       const id = `${row.id}`
@@ -166,7 +170,9 @@ class DatabaseDriver {
   }
 
   queryIds(query: string, args: SQLiteArg[]): string[] {
-    return this.database.queryRaw(query, fixArgs(args, this.storeWholeNumbersAsIntegers)).map((row) => `${row.id}`)
+    return this.database
+      .queryRaw(query, fixArgs(args, this.storeWholeNumbersAsIntegers))
+      .map((row) => `${row.id}`)
   }
 
   unsafeQueryRaw(query: string, args: SQLiteArg[]): Record<string, unknown>[] {

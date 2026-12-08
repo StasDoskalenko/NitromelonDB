@@ -1,0 +1,5 @@
+# Mechanical formatting commits, skipped by `git blame` (GitHub reads this file automatically;
+# locally: git config blame.ignoreRevsFile .git-blame-ignore-revs).
+
+# style: format src and docs-website/src with Prettier 3.9.6
+7d50fcfb8968108930257e6b46be538334b6499a

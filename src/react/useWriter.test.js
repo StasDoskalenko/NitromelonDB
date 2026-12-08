@@ -126,9 +126,7 @@ describe('useWriter', () => {
   })
 
   it('gets a new callback identity when the model changes', async () => {
-    const [taskA, taskB] = await database.write(() =>
-      Promise.all([tasks.create(), tasks.create()]),
-    )
+    const [taskA, taskB] = await database.write(() => Promise.all([tasks.create(), tasks.create()]))
 
     const { result, rerender } = renderHook(({ model }) => useWriter(model, jest.fn()), {
       initialProps: { model: taskA },
@@ -156,8 +154,7 @@ describe('useWriter', () => {
         new Promise((resolve) => {
           // already inside the Writer useWriter opened -- update directly,
           // no nested database.write() needed (or safe, without callWriter)
-          resolveWriter = () =>
-            record.update((t) => (t.name = newName)).then(resolve)
+          resolveWriter = () => record.update((t) => (t.name = newName)).then(resolve)
         }),
     )
 

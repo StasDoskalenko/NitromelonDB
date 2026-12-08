@@ -7,12 +7,7 @@ import { createFileAdapter, openFileAdapter } from './helpers'
  * Database-level adapter tests (LocalStorage, ID cache across reopen, closing the connection).
  */
 export default (it) => {
-  it('localStorage is cleared by unsafeResetDatabase', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('localStorage is cleared by unsafeResetDatabase', async (_adapter, AdapterClass, _extra, platform) => {
     const { adapter } = await createFileAdapter(platform)
 
     await adapter.setLocal('testKey', 'testValue')
@@ -22,12 +17,7 @@ export default (it) => {
     expect(await adapter.getLocal('testKey')).toBeNull()
   })
 
-  it("reopening after deletion doesn't resurrect stale cached IDs", async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it("reopening after deletion doesn't resurrect stale cached IDs", async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform)
@@ -42,12 +32,7 @@ export default (it) => {
     expect(await reopenedAdapter.find('tasks', 't1')).toBeNull()
   })
 
-  it('unsafeCloseConnection closes the connection, and a new adapter reopens the file', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('unsafeCloseConnection closes the connection, and a new adapter reopens the file', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter, underlying, dbName } = await createFileAdapter(platform)

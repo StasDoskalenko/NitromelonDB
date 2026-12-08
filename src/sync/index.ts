@@ -46,9 +46,7 @@ export type SyncPullStrategy =
   | {
       default: SyncPullStrategyType
       override: { [tableName: TableName]: SyncPullStrategyType }
-      experimentalQueryRecordsForReplacement?:
-        | { [tableName: TableName]: () => Where[] }
-        | undefined
+      experimentalQueryRecordsForReplacement?: { [tableName: TableName]: () => Where[] } | undefined
     }
 
 export type SyncPullResult =
@@ -104,7 +102,8 @@ export type SyncConflictResolver = (
 export type SyncArgs = {
   database: Database
   pullChanges: (args: SyncPullArgs) => Promise<SyncPullResult>
-  pushChanges?: ((args: SyncPushArgs) => Promise<SyncPushResult | null | undefined | void>) | undefined
+  pushChanges?:
+    ((args: SyncPushArgs) => Promise<SyncPushResult | null | undefined | void>) | undefined
   // version at which support for migration syncs was added - the version BEFORE first syncable migration
   migrationsEnabledAtVersion?: SchemaVersion | undefined
   sendCreatedAsUpdated?: boolean | undefined

@@ -48,8 +48,7 @@ export type DiagnoseSyncConsistencyOptions = {
    * partial/selective syncing).
    */
   isExcessLocalRecordAllowed?:
-    | ((info: { tableName: string; local: DirtyRaw }) => Promise<boolean>)
-    | undefined
+    ((info: { tableName: string; local: DirtyRaw }) => Promise<boolean>) | undefined
 
   /**
    * If missing local record (i.e. present in first sync) is found, `isMissingLocalRecordAllowed`
@@ -57,8 +56,7 @@ export type DiagnoseSyncConsistencyOptions = {
    * partial/selective syncing).
    */
   isMissingLocalRecordAllowed?:
-    | ((info: { tableName: string; remote: DirtyRaw }) => Promise<boolean>)
-    | undefined
+    ((info: { tableName: string; remote: DirtyRaw }) => Promise<boolean>) | undefined
 }
 export type SyncConsistencyDiagnosis = { issueCount: number; log: string }
 

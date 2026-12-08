@@ -9,6 +9,9 @@ import publishReplayLatestWhileConnected from '../publishReplayLatestWhileConnec
 
 export default function cacheWhileConnected<T>(source: Observable<T>): Observable<T> {
   return (
-    source.pipe(distinctUntilChanged(), publishReplayLatestWhileConnected) as ConnectableObservable<T>
+    source.pipe(
+      distinctUntilChanged(),
+      publishReplayLatestWhileConnected,
+    ) as ConnectableObservable<T>
   ).refCount()
 }

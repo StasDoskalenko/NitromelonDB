@@ -234,7 +234,10 @@ export default function diagnoseDatabaseStructure({
       }
       await yieldLog()
 
-      const records = await db.collections.get(name as TableName).query().fetch()
+      const records = await db.collections
+        .get(name as TableName)
+        .query()
+        .fetch()
       log(`Found ${records.length} \`${name}\``)
       await yieldLog()
 

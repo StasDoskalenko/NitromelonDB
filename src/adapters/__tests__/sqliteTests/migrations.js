@@ -24,12 +24,7 @@ const tasksTextV1 = appSchema({
  */
 export default (it) => {
   // M3: Migration on a file-backed database, then reopen: data preserved, migration not re-applied
-  it('migrates file-backed database and preserves data across reopen', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('migrates file-backed database and preserves data across reopen', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform, { schema: tasksV1 })
@@ -202,12 +197,7 @@ export default (it) => {
   })
 
   // M7: migrationEvents fire correctly
-  it('migrationEvents fire exactly once for a migrating launch', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('migrationEvents fire exactly once for a migrating launch', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     let onStartFired = 0
@@ -271,12 +261,7 @@ export default (it) => {
   })
 
   // M8: migrationEvents.onError fires when a step fails
-  it('migrationEvents.onError fires when migration step fails', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('migrationEvents.onError fires when migration step fails', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform, { schema: tasksTextV1 })
@@ -363,12 +348,7 @@ export default (it) => {
   })
 
   // M10: failed migration does not leave a half-applied schema version
-  it('migration interrupted mid-way is not left half-applied', async (
-    _adapter,
-    AdapterClass,
-    _extra,
-    platform,
-  ) => {
+  it('migration interrupted mid-way is not left half-applied', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
 
     const { adapter } = await createFileAdapter(platform, { schema: tasksV1 })
