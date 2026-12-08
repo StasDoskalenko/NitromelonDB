@@ -1,6 +1,6 @@
 {
   "name": "NitromelonDB",
-  "version": "0.33.0-beta.0",
+  "version": "0.33.0-beta.1",
   "summary": "Reactive SQLite database for React Native and React web. A maintained fork of WatermelonDB.",
   "description": "Reactive SQLite database for React Native and React web. A maintained fork of WatermelonDB.",
   "homepage": "https://stasdoskalenko.github.io/NitromelonDB/",
@@ -17,7 +17,7 @@
   },
   "source": {
     "git": "https://github.com/StasDoskalenko/NitromelonDB.git",
-    "tag": "v0.33.0-beta.0"
+    "tag": "v0.33.0-beta.1"
   },
   "source_files": [
     "native/ios/**/*.{h,m,mm,swift,c,cpp}",
