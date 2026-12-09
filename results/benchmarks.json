@@ -11166,5 +11166,26 @@
       "ram": 178,
       "fps": 55
     }
+  },
+  {
+    "sha": "3d78b48d076282e43f4fcc13e2a5b0e7f448e2eb",
+    "date": "2026-12-09T18:53:33.389Z",
+    "prNumber": 299,
+    "subject": "fix(native): refuse calls on a database closed by a runtime teardown (#299)",
+    "android": {
+      "iterationCount": 5,
+      "score": 94,
+      "cpu": 30.1,
+      "ram": 179,
+      "fps": 53
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 94,
+      "cpu": 30.7,
+      "ram": 178,
+      "fps": 52.9
+    }
   }
 ]
