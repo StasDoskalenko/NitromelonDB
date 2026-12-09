@@ -11150,6 +11150,21 @@
         "realistic": 10,
         "stress": 5
       }
+    },
+    "android": {
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 20.3,
+      "ram": 181,
+      "fps": 55.1
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 21.5,
+      "ram": 178,
+      "fps": 55
     }
   }
 ]
