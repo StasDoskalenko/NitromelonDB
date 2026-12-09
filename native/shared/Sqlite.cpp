@@ -88,10 +88,12 @@ void SqliteDb::destroy() {
     }
     std::fill(passphrase_.begin(), passphrase_.end(), '\0');
     passphrase_.clear();
-    consoleLog("Closing database...");
-
     isDestroyed_ = true;
-    assert(sqlite != nullptr);
+    // Already closed: a re-key whose reopen failed leaves a null handle (never pass it to SQLite)
+    if (sqlite == nullptr) {
+        return;
+    }
+    consoleLog("Closing database...");
 
     // Find and finalize all prepared statements
     sqlite3_stmt *stmt;
@@ -111,6 +113,8 @@ void SqliteDb::destroy() {
         // only leaking memory/resources
         consoleError("Failed to close sqlite database - " + std::string(sqlite3_errmsg(sqlite)));
     }
+    // Nothing may use the handle once it's closed: Database refuses calls on a null one
+    sqlite = nullptr;
 
     consoleLog("Database closed.");
 }

@@ -3,6 +3,8 @@
 #include "HybridNitromelonDatabaseSpec.hpp"
 #include "Database.h"
 
+#include <atomic>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -70,15 +72,21 @@ private:
                                             size_t count);
 
   ::watermelondb::Database& database();
+  // platform::onDestroy: the React Native runtime is going away. Closes the file like unsafeClose(),
+  // but may run on another thread, so db_ stays (see the .cpp)
+  void closeForRuntimeTeardown();
 
   std::string dbName_;
   bool usesExclusiveLocking_;
   bool initialized_ = false;
-  // Set by unsafeClose(): no call opens the database again (see database())
-  bool closed_ = false;
+  // Set by unsafeClose() or closeForRuntimeTeardown(): no call opens the database again (see
+  // database()). Atomic: the teardown can set it from another thread. Changed under dbMutex_.
+  enum class ClosedBy : std::uint8_t { Open, UnsafeClose, RuntimeTeardown };
+  std::atomic<ClosedBy> closed_{ClosedBy::Open};
   std::shared_ptr<::watermelondb::Database> db_;
-  // Guards db_ against the memory alert, which reads it from another thread while database() can
-  // set it and unsafeClose() can release it. Everything else touches db_ on the JS thread.
+  // Guards db_ against the memory alert and the runtime teardown, which read it from another thread
+  // while database() can set it and unsafeClose() can release it. Everything else touches db_ on
+  // the JS thread.
   std::mutex dbMutex_;
   // From setEncryption(), used once to open db_, then cleared
   std::string passphrase_;

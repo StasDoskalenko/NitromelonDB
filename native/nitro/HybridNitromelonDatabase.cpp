@@ -240,6 +240,9 @@ const char* sqliteErrorCode(int extendedCode) {
     throw;
   } catch (const ::watermelondb::encryption::EncryptionError&) {
     throw;
+  } catch (const ::watermelondb::DatabaseClosedError&) {
+    // Nothing was done to a closed database: it keeps its own error, not a database_* code
+    throw;
   } catch (const ::watermelondb::SqliteError& ex) {
     consoleError(description + " - " + ex.what());
     throw std::runtime_error("[" + std::string(sqliteErrorCode(ex.code)) + "] " + description + " - " + ex.what());
@@ -369,11 +372,14 @@ HybridNitromelonDatabase::HybridNitromelonDatabase(std::string dbName, bool uses
     : HybridObject(TAG), dbName_(std::move(dbName)), usesExclusiveLocking_(usesExclusiveLocking) {}
 
 ::watermelondb::Database& HybridNitromelonDatabase::database() {
-  if (closed_) {
-    // unsafeClose() is final for this object: never reopen the file behind the caller's back. A new
+  ClosedBy closedBy = closed_.load();
+  if (closedBy != ClosedBy::Open) {
+    // Closing is final for this object: never reopen the file behind the caller's back. A new
     // adapter (a new HybridNitromelonDatabase) for the same name opens it again.
-    throw std::runtime_error("The database \"" + dbName_ +
-                             "\" connection was closed (unsafeCloseConnection). Create a new adapter to open it again.");
+    throw ::watermelondb::DatabaseClosedError("The database \"" + dbName_ + "\" connection was closed (" +
+                             (closedBy == ClosedBy::UnsafeClose ? "unsafeCloseConnection"
+                                                                : "the React Native runtime was torn down") +
+                             "). Create a new adapter to open it again.");
   }
   if (!db_) {
     // Throws if it can't be opened with passphrase_ (wrong key, ...). db_ stays empty then, so the
@@ -389,11 +395,13 @@ HybridNitromelonDatabase::HybridNitromelonDatabase(std::string dbName, bool uses
     std::fill(passphrase_.begin(), passphrase_.end(), '\0');
     passphrase_.clear();
     db_->setStoreWholeNumbersAsIntegers(storeWholeNumbersAsIntegers_);
-    std::weak_ptr<::watermelondb::Database> weakDatabase = db_;
-    ::watermelondb::platform::onDestroy([weakDatabase]() {
-      if (auto databaseToDestroy = weakDatabase.lock()) {
-        consoleLog("Destroying database due to RCTBridge invalidation");
-        databaseToDestroy->destroy();
+    // Through this object, not the Database alone: it must also refuse every later call (closed_)
+    std::weak_ptr<HybridObject> weakSelfForDestroy = weak_from_this();
+    ::watermelondb::platform::onDestroy([weakSelfForDestroy]() {
+      if (auto self = weakSelfForDestroy.lock()) {
+        if (auto hybridDatabase = self->shared_cast<HybridNitromelonDatabase>()) {
+          hybridDatabase->closeForRuntimeTeardown();
+        }
       }
     });
 
@@ -656,7 +664,7 @@ std::shared_ptr<AnyMap> HybridNitromelonDatabase::unsafeLoadFromSync(double json
 
 void HybridNitromelonDatabase::unsafeExecuteMultiple(const std::string& sql) {
   assert(initialized_);
-  database().executeMultiple(sql);
+  database().lockAndExecuteMultiple(sql);
 }
 
 void HybridNitromelonDatabase::unsafeResetDatabase(const std::string& schema, double schemaVersion) {
@@ -673,22 +681,42 @@ void HybridNitromelonDatabase::unsafeResetDatabase(const std::string& schema, do
 // every later call on this object throws (see database()), instead of running on a closed handle.
 // Closing again is a no-op. Another adapter for the same name opens a new connection.
 void HybridNitromelonDatabase::unsafeClose() {
-  if (closed_) {
-    return;
-  }
-  closed_ = true;
   initialized_ = false;
   // Never opened: don't keep the key around
   std::fill(passphrase_.begin(), passphrase_.end(), '\0');
   passphrase_.clear();
   // A changeEncryptionKey() still running holds its own reference, and destroy() waits for it (the
-  // native mutex). The file is closed once destroy() returns.
+  // native mutex). The file is closed once destroy() returns. Closing again (or after a runtime
+  // teardown closed it) only releases what's left.
   std::shared_ptr<::watermelondb::Database> db;
   {
     std::lock_guard<std::mutex> lock(dbMutex_);
+    ClosedBy expected = ClosedBy::Open;
+    closed_.compare_exchange_strong(expected, ClosedBy::UnsafeClose);
     db.swap(db_);
   }
   if (db) {
+    db->destroy();
+  }
+}
+
+// The runtime that owns this object is being torn down (on Android, a React instance's
+// invalidate()). Runs on whatever thread the platform calls it on. Unlike unsafeClose(), db_ stays:
+// the JS thread may be inside a call holding the Database& that database() returned. destroy()
+// waits for that call (the native mutex), and every later one throws, here (closed_) or in Database
+// (closed handle). The Database itself is freed with this object.
+void HybridNitromelonDatabase::closeForRuntimeTeardown() {
+  std::shared_ptr<::watermelondb::Database> db;
+  {
+    std::lock_guard<std::mutex> lock(dbMutex_);
+    if (closed_.load() != ClosedBy::Open) {
+      return;
+    }
+    closed_.store(ClosedBy::RuntimeTeardown);
+    db = db_;
+  }
+  if (db) {
+    consoleLog("Closing database \"" + dbName_ + "\": the React Native runtime is being torn down");
     db->destroy();
   }
 }
