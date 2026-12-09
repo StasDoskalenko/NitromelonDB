@@ -6,7 +6,6 @@
 
 #include <NitroModules/AnyMap.hpp>
 #include <cassert>
-#include <cstdlib>
 #include <stdexcept>
 #include <type_traits>
 #include <unordered_set>
@@ -214,6 +213,41 @@ private:
   jsi::Runtime& runtime_;
   std::vector<std::pair<size_t, jsi::PropNameID>> columns_;
 };
+
+// Set-up and reset errors start with a code in brackets, which JS puts on error.code (see withErrorCode
+// in src/adapters/sqlite/makeDispatcher/index.native.ts), so an app can tell a full disk or a lock
+// (try again later) from a damaged file (reset) in onSetUpError.
+const char* sqliteErrorCode(int extendedCode) {
+  switch (extendedCode & 0xff) {
+    case SQLITE_FULL:
+      return "database_full";
+    case SQLITE_BUSY:
+      return "database_busy";
+    case SQLITE_IOERR:
+      return "database_io";
+    case SQLITE_CORRUPT:
+    case SQLITE_NOTADB:
+      return "database_corrupt";
+    default:
+      return "database_error";
+  }
+}
+
+// Called from a catch block. Rethrows the current exception with a code in front, and logs it.
+// An error that already has a code (encryption) is rethrown as it is.
+[[noreturn]] void rethrowWithErrorCode(const std::string& description) {
+  try {
+    throw;
+  } catch (const ::watermelondb::encryption::EncryptionError&) {
+    throw;
+  } catch (const ::watermelondb::SqliteError& ex) {
+    consoleError(description + " - " + ex.what());
+    throw std::runtime_error("[" + std::string(sqliteErrorCode(ex.code)) + "] " + description + " - " + ex.what());
+  } catch (const std::exception& ex) {
+    consoleError(description + " - " + ex.what());
+    throw std::runtime_error("[database_error] " + description + " - " + ex.what());
+  }
+}
 
 } // namespace
 
@@ -473,11 +507,12 @@ NitromelonInitializeResult HybridNitromelonDatabase::initialize(const std::strin
 }
 
 void HybridNitromelonDatabase::setUpWithSchema(const std::string&, const std::string& schema, double schemaVersion) {
+  // Throws, never crashes: a failure leaves either the database as it was, or an empty one with
+  // user_version 0 that the next initialize() sets up as new. initialized_ stays false.
   try {
     database().unsafeResetDatabase(schema, static_cast<int>(schemaVersion));
-  } catch (const std::exception& ex) {
-    consoleError("Failed to set up the database correctly - " + std::string(ex.what()));
-    std::abort();
+  } catch (const std::exception&) {
+    rethrowWithErrorCode("Failed to set up the database correctly");
   }
   initialized_ = true;
 }
@@ -626,11 +661,11 @@ void HybridNitromelonDatabase::unsafeExecuteMultiple(const std::string& sql) {
 
 void HybridNitromelonDatabase::unsafeResetDatabase(const std::string& schema, double schemaVersion) {
   assert(initialized_);
+  // See setUpWithSchema
   try {
     database().unsafeResetDatabase(schema, static_cast<int>(schemaVersion));
-  } catch (const std::exception& ex) {
-    consoleError("Failed to reset database correctly - " + std::string(ex.what()));
-    std::abort();
+  } catch (const std::exception&) {
+    rethrowWithErrorCode("Failed to reset database correctly");
   }
 }
 

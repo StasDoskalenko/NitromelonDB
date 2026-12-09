@@ -225,7 +225,8 @@ void Database::executeMultiple(std::string sql) {
     if (errmsg) {
         std::string message(errmsg);
         sqlite3_free(errmsg);
-        throw std::runtime_error(message);
+        int code = sqlite3_extended_errcode(db_->sqlite);
+        throw SqliteError(message + " - sqlite error " + std::to_string(code), code);
     }
 
     if (resultExec != SQLITE_OK) {

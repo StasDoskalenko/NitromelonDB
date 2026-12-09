@@ -70,6 +70,36 @@ describe('Database', () => {
       await database.write(() => database.unsafeResetDatabase())
       expect(database._resetCount).toBe(2)
     })
+    it('restores the adapter if the reset fails', async () => {
+      const { database, tasks } = mockDatabase()
+      const m1 = await database.write(() => tasks.create())
+      const { adapter } = database
+
+      // e.g. SQLITE_FULL from the native reset
+      const error = new Error('[database_full] Failed to reset database correctly')
+      const resetSpy = jest
+        .spyOn(adapter.underlyingAdapter, 'unsafeResetDatabase')
+        .mockImplementationOnce((callback) => callback({ error }))
+
+      await expectToRejectWithMessage(
+        database.write(() => database.unsafeResetDatabase()),
+        '[database_full]',
+      )
+      expect(resetSpy).toHaveBeenCalledTimes(1)
+
+      // Not left on ErrorAdapter: the database still works
+      expect(database.adapter).toBe(adapter)
+      expect(database._isBeingReset).toBe(false)
+      // Counted as a reset, so a sync running meanwhile aborts
+      expect(database._resetCount).toBe(1)
+      expect(await tasks.find(m1.id)).toBe(m1)
+      await database.write(() => tasks.create())
+
+      // And a retry can still reset it
+      await database.write(() => database.unsafeResetDatabase())
+      await expectToRejectWithMessage(tasks.find(m1.id), 'not found')
+      expect(database._resetCount).toBe(2)
+    })
     it('prevents Adapter from being called during reset db', async () => {
       const { database } = mockDatabase()
 
