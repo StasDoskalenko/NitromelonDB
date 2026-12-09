@@ -693,6 +693,19 @@ matchTest({
   ],
 })
 matchTest({
+  name: 'matches like sanitized, with an emoji (one `_` per character)',
+  query: [Q.where('text1', Q.like(`%${Q.sanitizeLikeString('😀 party')}%`))],
+  matching: [
+    { id: 'm1', text1: '😀 party' },
+    { id: 'm2', text1: 'big 🎉 party!' },
+  ],
+  nonMatching: [
+    { id: 'n1', text1: 'party' },
+    { id: 'n2', text1: ' party' },
+    { id: 'n3', text1: null },
+  ],
+})
+matchTest({
   name: 'matches like sanitized (%(value,)%)',
   query: [Q.where('text1', Q.like(`%${Q.sanitizeLikeString('commodo,')}%`))],
   matching: [
@@ -705,6 +718,93 @@ matchTest({
     { id: 'n3', text1: 'consectetur adipiscing elit.' },
     { id: 'n4', text1: null },
   ],
+})
+// Regex metacharacters in a LIKE pattern are literal, as they are in SQLite
+matchTest({
+  name: 'matches like with regex metacharacters (v1.2%)',
+  query: [Q.where('text1', Q.like('v1.2%'))],
+  matching: [
+    { id: 'm1', text1: 'v1.2' },
+    { id: 'm2', text1: 'V1.2.3' },
+  ],
+  nonMatching: [
+    { id: 'n1', text1: 'v1x2' },
+    { id: 'n2', text1: 'v112.3' },
+    { id: 'n3', text1: null },
+  ],
+})
+matchTest({
+  name: 'matches like with regex metacharacters (a+b, [ab]%, a|b)',
+  query: [Q.or(Q.where('text1', Q.like('a+b')), Q.where('text1', Q.like('[ab]%')))],
+  matching: [
+    { id: 'm1', text1: 'a+b' },
+    { id: 'm2', text1: '[ab]' },
+    { id: 'm3', text1: '[AB] list' },
+  ],
+  nonMatching: [
+    { id: 'n1', text1: 'aab' },
+    { id: 'n2', text1: 'a' },
+    { id: 'n3', text1: 'b' },
+    { id: 'n4', text1: 'ab' },
+  ],
+})
+matchTest({
+  name: 'matches like with an unbalanced parenthesis (50(%)',
+  query: [Q.where('text1', Q.like('50(%'))],
+  matching: [
+    { id: 'm1', text1: '50(' },
+    { id: 'm2', text1: '50(x)' },
+  ],
+  nonMatching: [
+    { id: 'n1', text1: '50x' },
+    { id: 'n2', text1: '50' },
+  ],
+})
+matchTest({
+  name: 'matches like with a backslash (a\\%)',
+  query: [Q.where('text1', Q.like('a\\%'))],
+  matching: [
+    { id: 'm1', text1: 'a\\' },
+    { id: 'm2', text1: 'a\\b' },
+  ],
+  nonMatching: [
+    { id: 'n1', text1: 'a%' },
+    { id: 'n2', text1: 'ab' },
+  ],
+})
+matchTest({
+  name: 'matches like with _ as exactly one character, emoji included',
+  query: [Q.where('text1', Q.like('a_c'))],
+  matching: [
+    { id: 'm1', text1: 'abc' },
+    { id: 'm2', text1: 'a😀c' },
+  ],
+  nonMatching: [
+    { id: 'n1', text1: 'ac' },
+    { id: 'n2', text1: 'a😀😀c' },
+    { id: 'n3', text1: 'abbc' },
+  ],
+})
+matchTest({
+  name: 'matches like % without matching null',
+  query: [Q.where('text1', Q.like('%'))],
+  matching: [
+    { id: 'm1', text1: '' },
+    { id: 'm2', text1: 'null' },
+  ],
+  nonMatching: [{ id: 'n1', text1: null }, { id: 'n2' }],
+})
+matchTest({
+  name: 'matches notLike without matching null',
+  query: [Q.where('text1', Q.notLike('%ipsum%'))],
+  matching: [{ id: 'm1', text1: 'null' }],
+  nonMatching: [{ id: 'n1', text1: null }, { id: 'n2' }, { id: 'n3', text1: 'Ipsum' }],
+})
+matchTest({
+  name: 'matches like nul_ without matching null',
+  query: [Q.where('text1', Q.like('nul_'))],
+  matching: [{ id: 'm1', text1: 'NULL' }],
+  nonMatching: [{ id: 'n1', text1: null }],
 })
 matchTest({
   name: 'matches includes(foo)',
@@ -975,6 +1075,14 @@ export const naughtyMatchTests = naughtyStrings.map((naughtyString) => ({
     { id: 'n1', text1: null },
     { id: 'n2', text1: 'not-a-naughty-string' },
   ],
+}))
+
+// A LIKE pattern always matches its own text, whatever regex metacharacters or wildcards it holds
+export const naughtyLikeMatchTests = naughtyStrings.map((naughtyString) => ({
+  name: naughtyString,
+  query: [Q.where('text1', Q.like(naughtyString))],
+  matching: [{ id: 'm1', text1: naughtyString }],
+  nonMatching: [{ id: 'n1', text1: null }],
 }))
 
 const joinTests = []

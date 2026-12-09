@@ -108,11 +108,11 @@ const encodeComparison = (comparison: Comparison, value: unknown): LokiRawQueryO
       case 'between':
         return { $between: value }
       case 'like':
-        return { $regex: likeToRegexp(`${value}`) }
+        // `$regex` would test null/undefined as the strings 'null'/'undefined'; SQLite never
+        // matches NULL with LIKE or NOT LIKE
+        return { $and: [{ $regex: likeToRegexp(`${value}`) }, weakNotNull] }
       case 'notLike':
-        return {
-          $and: [{ $not: { $eq: null } }, { $not: { $regex: likeToRegexp(`${value}`) } }],
-        }
+        return { $and: [{ $not: { $regex: likeToRegexp(`${value}`) } }, weakNotNull] }
       case 'includes':
         return { $containsString: value }
       default:

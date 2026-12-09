@@ -30,24 +30,33 @@ const noNullComparisons =
 const weakGt: OperatorFunction = (left, right) =>
   (left as number) > (right as number) || (left != null && right == null)
 
-const handleLikeValue = (value: Value, defaultV: string): string =>
-  typeof value === 'string' ? value : defaultV
+const handleLikeValue = (value: Value): string => (typeof value === 'string' ? value : '')
 
-export const like: OperatorFunction = (left, right) => {
-  const leftV = handleLikeValue(left, '')
+// The matcher runs once per changed record, so compile each pattern once. A RegExp without the
+// `g` or `y` flag keeps no state between `test` calls, so sharing one is safe. Bounded, because
+// patterns usually come from user input.
+const likeRegexpCache: Map<string, RegExp> = new Map()
+const likeRegexpCacheSize = 64
 
-  return likeToRegexp(right as string).test(leftV)
-}
-
-export const notLike: OperatorFunction = (left, right) => {
-  // Mimic SQLite behaviour
-  if (left === null) {
-    return false
+const cachedLikeToRegexp = (pattern: string): RegExp => {
+  let regexp = likeRegexpCache.get(pattern)
+  if (!regexp) {
+    if (likeRegexpCache.size >= likeRegexpCacheSize) {
+      likeRegexpCache.clear()
+    }
+    regexp = likeToRegexp(pattern)
+    likeRegexpCache.set(pattern, regexp)
   }
-  const leftV = handleLikeValue(left, '')
-
-  return !likeToRegexp(right as string).test(leftV)
+  return regexp
 }
+
+// Both are wrapped in `noNullComparisons`: in SQLite, `NULL LIKE '%'` and `NULL NOT LIKE 'x'` are
+// NULL, not true (a missing column is NULL too)
+export const like: OperatorFunction = (left, right) =>
+  cachedLikeToRegexp(right as string).test(handleLikeValue(left))
+
+export const notLike: OperatorFunction = (left, right) =>
+  !cachedLikeToRegexp(right as string).test(handleLikeValue(left))
 
 const oneOf: OperatorFunction = (value, values) => (values as Value[]).includes(value)
 const notOneOf: OperatorFunction = (value, values) => !(values as Value[]).includes(value)
@@ -69,8 +78,8 @@ const operators: { [operator in Operator]: OperatorFunction } = {
   oneOf,
   notIn: noNullComparisons(notOneOf),
   between,
-  like,
-  notLike,
+  like: noNullComparisons(like),
+  notLike: noNullComparisons(notLike),
   includes,
 }
 
