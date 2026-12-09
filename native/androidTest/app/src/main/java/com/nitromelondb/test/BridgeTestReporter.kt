@@ -21,6 +21,14 @@ class BridgeTestReporter(reactContext: ReactApplicationContext) :
         val testFinishedNotification = Object()
     }
 
+    // Fires the native runtime-teardown listeners (what WatermelonDBPackage's HostModule does on
+    // invalidate), so a test can check that a database closed this way refuses later calls
+    @ReactMethod(isBlockingSynchronousMethod = true)
+    fun simulateRuntimeDestroy(): Boolean {
+        com.nitromelondb.NitromelonNative.onCatalystInstanceDestroy()
+        return true
+    }
+
     @Suppress("UNCHECKED_CAST")
     @ReactMethod
     fun testsFinished(report: ReadableMap) {

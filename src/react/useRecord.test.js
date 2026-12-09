@@ -56,10 +56,7 @@ describe('useRecord', () => {
 
   it('re-subscribes when switching to a different record', async () => {
     const [taskA, taskB] = await database.write(() =>
-      Promise.all([
-        tasks.create((t) => (t.name = 'A')),
-        tasks.create((t) => (t.name = 'B')),
-      ]),
+      Promise.all([tasks.create((t) => (t.name = 'A')), tasks.create((t) => (t.name = 'B'))]),
     )
 
     const { result, rerender } = renderHook(({ record }) => useRecord(record), {

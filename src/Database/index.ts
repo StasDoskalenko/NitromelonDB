@@ -927,7 +927,19 @@ export default class Database {
       }
 
       // Clear the database
-      await adapter.unsafeResetDatabase()
+      try {
+        await adapter.unsafeResetDatabase()
+      } catch (error) {
+        // Put the adapter back, or every later call would hit ErrorAdapter for the rest of the
+        // process. Keep the record caches: the adapter's own record of what it already sent is
+        // only cleared by a reset that succeeds, and they must stay in step. The reset may
+        // have emptied the database, so count it as a reset (an in-flight sync aborts) and refetch
+        // whatever is still subscribed.
+        this._resetCount += 1
+        this.adapter = adapter
+        this.resetObservablesCache()
+        throw error
+      }
       // A reset sets the database up from scratch, so it's ready even if the adapter's initial
       // setup failed (e.g. a database with tables but no schema version) -- readyPromise and the
       // seed below must not keep waiting on that failure

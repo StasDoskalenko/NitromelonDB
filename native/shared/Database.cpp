@@ -75,7 +75,8 @@ Database::~Database() {
 
 void Database::releaseMemory() {
     const std::lock_guard<std::mutex> lock(mutex_);
-    if (isDestroyed_ || !db_) {
+    // A failed re-key can leave the connection closed (null handle) without destroy()
+    if (isDestroyed_ || !db_ || !db_->sqlite) {
         return;
     }
     // NOTE: sqlite3_db_release_memory's return value is a status code
@@ -84,8 +85,8 @@ void Database::releaseMemory() {
     // this log can only say the call was made, not its effect.
     consoleLog("Releasing SQLite's internal memory (page cache, prepared statements) due to a memory-pressure signal");
     // Cached prepared statements hold memory too, and are cheap to prepare again. Safe here: every
-    // use of a cached statement happens under mutex_, which we hold, so none is in use (the one
-    // unlocked caller, getUserVersion(), doesn't use the cache). The capacity stays.
+    // use of a cached statement happens under mutex_, which we hold, so none is in use. The capacity
+    // stays.
     cachedStatements_.clear();
     sqlite3_db_release_memory(db_->sqlite);
 }
@@ -160,20 +161,33 @@ void Database::unsafeResetDatabase(const std::string &schema, int schemaVersion)
     // They seem to be enabling "defensive" config. So we use another obscure method to clear the database
     // https://www.sqlite.org/c3ref/c_dbconfig_defensive.html#sqlitedbconfigresetdatabase
 
-    if (sqlite3_db_config(db_->sqlite, SQLITE_DBCONFIG_RESET_DATABASE, 1, 0) != SQLITE_OK) {
+    if (sqlite3_db_config(openSqlite(), SQLITE_DBCONFIG_RESET_DATABASE, 1, 0) != SQLITE_OK) {
         throwSqliteError("Failed to enable reset database mode");
     }
-    // NOTE: We can't VACUUM in a transaction
-    executeMultiple("vacuum");
+    {
+        // Reset mode must not outlive this VACUUM: if it throws, any later VACUUM on this
+        // connection would wipe the database
+        struct ResetModeOff {
+            sqlite3 *sqlite;
+            bool done = false;
+            ~ResetModeOff() {
+                if (!done) {
+                    sqlite3_db_config(sqlite, SQLITE_DBCONFIG_RESET_DATABASE, 0, 0);
+                }
+            }
+        } resetModeOff{openSqlite()};
 
-    if (sqlite3_db_config(db_->sqlite, SQLITE_DBCONFIG_RESET_DATABASE, 0, 0) != SQLITE_OK) {
-        throwSqliteError("Failed to disable reset database mode");
+        // NOTE: We can't VACUUM in a transaction
+        executeMultiple("vacuum");
+
+        if (sqlite3_db_config(openSqlite(), SQLITE_DBCONFIG_RESET_DATABASE, 0, 0) != SQLITE_OK) {
+            throwSqliteError("Failed to disable reset database mode");
+        }
+        resetModeOff.done = true;
     }
 
     beginTransaction();
     try {
-        cachedRecords_ = {};
-
         // Reinitialize schema
         executeMultiple(schema);
         setUserVersion(schemaVersion);
@@ -183,6 +197,9 @@ void Database::unsafeResetDatabase(const std::string &schema, int schemaVersion)
         rollback();
         throw;
     }
+    // Only once the reset succeeded: after a failed one JS keeps its record caches, and the two
+    // must stay in step (see Database.unsafeResetDatabase in src/Database/index.ts)
+    cachedRecords_ = {};
     fitStatementCacheToSchemaLocked();
 }
 
@@ -195,7 +212,7 @@ void Database::migrate(const std::string &migrationSql, int fromVersion, int toV
 
     beginTransaction();
     try {
-        assert(getUserVersion() == fromVersion && "Incompatible migration set");
+        assert(getUserVersionLocked() == fromVersion && "Incompatible migration set");
 
         executeMultiple(migrationSql);
         setUserVersion(toVersion);
