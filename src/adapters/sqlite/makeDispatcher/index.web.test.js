@@ -166,4 +166,59 @@ describe('wa-sqlite web dispatcher', () => {
     await Promise.resolve()
     expect(counted).toHaveBeenCalledWith({ value: 0 })
   })
+
+  it('still sends unsafeCloseConnection after the schema set-up failed', async () => {
+    class FakeWorker {
+      listeners = {}
+      requests = []
+
+      addEventListener(type, listener) {
+        this.listeners[type] = listener
+      }
+
+      postMessage(request) {
+        this.requests.push(request)
+      }
+
+      emit(data) {
+        this.listeners.message({ data })
+      }
+
+      terminate() {}
+    }
+
+    global.window = { location: { href: 'https://app.example.test/' } }
+    global.Worker = FakeWorker
+    const worker = new FakeWorker()
+    const dispatcher = makeDispatcher('wa-sqlite', 43, 'test', {
+      usesExclusiveLocking: false,
+      experimentalUnsafeNativeReuse: false,
+      web: { wasmUrl: '/sqlite-failed-setup.wasm', workerFactory: () => worker },
+    })
+    const sent = () => worker.requests.map(({ method }) => method)
+
+    dispatcher.call('initialize', ['test', 1], jest.fn())
+    worker.emit({ id: 1, value: { code: 'schema_needed' } })
+    await Promise.resolve()
+
+    const setUp = jest.fn()
+    dispatcher.call('setUpWithSchema', ['test', 'create table tasks (id);', 1], setUp)
+    worker.emit({ id: 2, error: { message: 'database or disk is full' } })
+    await Promise.resolve()
+    expect(setUp.mock.calls[0][0].error.message).toBe('database or disk is full')
+
+    // Other calls fail with the set-up error without reaching the worker
+    const counted = jest.fn()
+    dispatcher.call('count', ['select count(*) from tasks', []], counted)
+    expect(counted.mock.calls[0][0].error.message).toBe('database or disk is full')
+    expect(sent()).toEqual(['initialize', 'setUpWithSchema'])
+
+    // Closing reaches the worker, so it releases the file's SQLite handle
+    const closed = jest.fn()
+    dispatcher.call('unsafeCloseConnection', [], closed)
+    expect(sent()).toEqual(['initialize', 'setUpWithSchema', 'unsafeCloseConnection'])
+    worker.emit({ id: 3, value: undefined })
+    await Promise.resolve()
+    expect(closed).toHaveBeenCalledWith({ value: undefined })
+  })
 })
