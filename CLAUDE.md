@@ -30,7 +30,7 @@ Yarn 4.18, Node ≥ 22. Do not add `package-lock.json`.
 ## Conventions
 
 - Behavior changes need Jest tests under `src/**/__tests__`. Native SQLite/adapter work also needs `yarn test:ios` / `yarn test:android`.
-- `yarn prettier` before commit. Changelog entries go in `CHANGELOG-Unreleased.md`.
+- Format only the files you changed: `yarn exec prettier --write <files>`. CI runs `yarn prettier:check` (`src`, `docs-website/src`) and fails on unformatted files. Changelog entries go in `CHANGELOG-Unreleased.md`.
 - No Paper/legacy bridge. No parallel `.d.ts` layer.
 - `skills/` holds agent skills for apps that _use_ the library (`npx skills add StasDoskalenko/NitromelonDB`), not for working on this repo. One folder per skill, named like its `name:`. Keep them in step with the docs they follow, and list new ones in `docs-website/docs/docs/AgentSkills.md`.
 - Native setup and troubleshooting: `CONTRIBUTING.md`.

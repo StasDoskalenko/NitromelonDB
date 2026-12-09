@@ -44,8 +44,7 @@ const databases = new Map<string, DatabaseEntry>()
 const syncJsons = new Map<number, Map<number, string>>()
 let runtimePromise: Promise<Runtime> | undefined
 let configuredWasmUrl: string | undefined
-const workerInstanceId =
-  globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
+const workerInstanceId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
 const cacheChannelName = 'nitromelondb-wa-sqlite-cache-v1'
 
 function databaseKey(dbName: string): string {
@@ -228,6 +227,12 @@ async function dispatch(request: WorkerRequest): Promise<unknown> {
       syncJsons.set(tag, providedJsons)
     }
     providedJsons.set(Number(args[0]), String(args[1]))
+    return undefined
+  }
+
+  // As on Node and native, closing again does nothing. So does closing after initialize failed,
+  // which already released the connection
+  if (method === 'unsafeCloseConnection' && !connections.has(tag)) {
     return undefined
   }
 

@@ -1,4 +1,10 @@
-import type { TableSchema, AppSchema, ColumnSchema, TableName, AppSchemaUnsafeSqlKind } from '../../../Schema'
+import type {
+  TableSchema,
+  AppSchema,
+  ColumnSchema,
+  TableName,
+  AppSchemaUnsafeSqlKind,
+} from '../../../Schema'
 import { nullValue } from '../../../RawRecord'
 import type { MigrationStep, AddColumnsMigrationStep } from '../../../Schema/migrations'
 import type { SQL } from '../type'

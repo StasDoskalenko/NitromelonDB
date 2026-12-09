@@ -31,9 +31,7 @@ export default class Relation<T extends Model | null = Model> {
 
   @lazy
   _cachedObservable: Observable<T> = (
-    createObservable(this).pipe(
-      publishReplayLatestWhileConnected,
-    ) as ConnectableObservable<T>
+    createObservable(this).pipe(publishReplayLatestWhileConnected) as ConnectableObservable<T>
   ).refCount()
 
   constructor(

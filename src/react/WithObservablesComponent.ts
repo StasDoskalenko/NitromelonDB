@@ -3,7 +3,10 @@ import { type Observable } from '../utils/rx'
 
 import identicalArrays from '../utils/fp/identicalArrays'
 
-import withObservables, { type ExtractedObservables, type ObservableConvertible } from './withObservables'
+import withObservables, {
+  type ExtractedObservables,
+  type ObservableConvertible,
+} from './withObservables'
 import compose from './compose'
 import withHooks from './withHooks'
 

@@ -62,7 +62,7 @@ All you have to do is this:
   - If not, we ship sqlite source in `native/vendor/sqlite`. Add that directory to search paths and compile `sqlite3.c`
 - Provide implementation for `native/shared/DatabasePlatform.h`
   - Please note that most of these functions can remain unimplemented (empty) for basic operation - e.g. you can skip logging, memory, turbo json support
-- Provide a React Native hook that calls `Database::install(jsi::Runtime *)`
+- Compile `native/nitro` and the generated `nitrogen/generated/shared/c++` sources, and install Nitro on the JS runtime so JS can create `HybridNitromelon` (`native/windows/README.md` shows how the Windows build does it)
 
 Check out `native/android` and `native/ios` for two implementation examples. You might be able to reuse some code from these, e.g. platform support stubs or `CMakeLists.txt`.
 

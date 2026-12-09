@@ -178,6 +178,12 @@ class WaSQLiteDispatcher implements SqliteDispatcher {
       return
     }
     if (this.setupState === 'failed') {
+      // Closing still works after a failed set-up (see CALLABLE_AFTER_FAILED_SET_UP in ../index.ts):
+      // the worker shares one SQLite handle per file, and it stays open until every tag closes
+      if (method === 'unsafeCloseConnection') {
+        this.send(method, args, callback)
+        return
+      }
       callback({ error: this.setupError ?? new Error('wa-sqlite adapter setup failed') })
       return
     }

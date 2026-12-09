@@ -6,7 +6,6 @@ type QuerySqlPrototype = {
   serialize: () => Parameters<typeof encodeQuery>[0]
   _sql: (count?: boolean) => SQL
 }
-
 ;(Query.prototype as unknown as QuerySqlPrototype)._sql = function _sql(
   count: boolean = false,
 ): SQL {

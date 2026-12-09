@@ -2,7 +2,11 @@ import invariant from '../utils/common/invariant'
 import { Observable, type Observer } from '../utils/rx'
 import { toPromise } from '../utils/fp/Result'
 import { fromArrayOrSpread } from '../utils/fp'
-import { type Unsubscribe, SharedSubscribable, KeyedSharedSubscribable } from '../utils/subscriptions'
+import {
+  type Unsubscribe,
+  SharedSubscribable,
+  KeyedSharedSubscribable,
+} from '../utils/subscriptions'
 
 // import from decorarators break the app on web production WTF ¯\_(ツ)_/¯
 import lazy from '../decorators/lazy'

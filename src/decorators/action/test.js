@@ -39,7 +39,9 @@ describe('@action', () => {
 
     // Warns about @action itself (once), not about Database.action(), which the user never called
     expect(warnSpy).toHaveBeenCalledTimes(1)
-    expect(warnSpy.mock.calls[0][0]).toMatch(/^DEPRECATION: @action is deprecated\. Use @writer instead\./)
+    expect(warnSpy.mock.calls[0][0]).toMatch(
+      /^DEPRECATION: @action is deprecated\. Use @writer instead\./,
+    )
     await record.returnArgs(3, 4)
     expect(warnSpy).toHaveBeenCalledTimes(1)
     warnSpy.mockRestore()
@@ -143,7 +145,7 @@ describe('decorated Collection subclass methods', () => {
     return { database, tasks: database.get('mock_tasks'), TaskCollection }
   }
 
-  it('is used as the table\'s collection', () => {
+  it("is used as the table's collection", () => {
     const { tasks, TaskCollection } = makeDatabase()
     expect(tasks).toBeInstanceOf(TaskCollection)
   })

@@ -114,7 +114,10 @@ async function diagnoseSyncConsistencyImpl(
 
       let tableCorruptionCount = 0
 
-      const records = await db.collections.get(table as TableName).query().fetch()
+      const records = await db.collections
+        .get(table as TableName)
+        .query()
+        .fetch()
 
       const tableChanges = allUserData[table as TableName]
       const created = tableChanges?.created ?? []

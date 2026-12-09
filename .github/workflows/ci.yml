@@ -39,6 +39,7 @@ jobs:
           key: ${{ runner.os }}-node-24.x-modules-${{ hashFiles('**/yarn.lock') }}
       - run: yarn install --immutable
       - run: yarn eslint
+      - run: yarn prettier:check
   typescript:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04

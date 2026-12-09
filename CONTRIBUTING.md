@@ -20,9 +20,9 @@ If you make or are considering making an app using NitromelonDB, please let us k
    ```bash
    yarn ci:check
    ```
-3. Format the files you changed
+3. Format the files you changed (CI runs `yarn prettier:check` and fails on unformatted files)
    ```bash
-   yarn prettier
+   yarn exec prettier --write <files>
    ```
 4. Mark your changes in `CHANGELOG-Unreleased.md`
 

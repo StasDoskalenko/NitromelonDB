@@ -23,7 +23,10 @@ function nitromelonOrNull(): Nitromelon | null {
     cachedNitromelon = nitroModule.nitromelon
     return cachedNitromelon
   } catch (error) {
-    logger.warn('[SQLite] Failed to load Nitromelon for native random IDs; using JS fallback.', error)
+    logger.warn(
+      '[SQLite] Failed to load Nitromelon for native random IDs; using JS fallback.',
+      error,
+    )
     cachedNitromelon = null
     return null
   }

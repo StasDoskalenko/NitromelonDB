@@ -101,9 +101,8 @@ export const validateName = (name: string): void => {
       !['id', '_changed', '_status', 'local_storage'].includes(name.toLowerCase()),
       `Invalid column or table name '${name}' - reserved by WatermelonDB`,
     )
-    const checkName = (
-      require('../utils/fp/checkName') as { default: (value: string) => string }
-    ).default
+    const checkName = (require('../utils/fp/checkName') as { default: (value: string) => string })
+      .default
     checkName(name)
   }
 }
@@ -134,7 +133,11 @@ export function validateColumnSchema(column: ColumnSchema): void {
 /**
  * Creates a typed TableSchema
  */
-export function tableSchema({ name, columns: columnArray, unsafeSql }: TableSchemaSpec): TableSchema {
+export function tableSchema({
+  name,
+  columns: columnArray,
+  unsafeSql,
+}: TableSchemaSpec): TableSchema {
   if (process.env.NODE_ENV !== 'production') {
     invariant(name, `Missing table name in schema`)
     validateName(name)

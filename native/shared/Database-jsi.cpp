@@ -23,7 +23,8 @@ std::string Database::sqliteErrorMessage(std::string description) {
 }
 
 void Database::throwSqliteError(std::string description) {
-    throw std::runtime_error(sqliteErrorMessage(std::move(description)));
+    int code = sqlite3_extended_errcode(db_->sqlite);
+    throw SqliteError(sqliteErrorMessage(std::move(description)), code);
 }
 
 jsi::JSError Database::dbError(std::string description) {

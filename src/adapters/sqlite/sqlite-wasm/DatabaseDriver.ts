@@ -7,11 +7,7 @@ type SQLiteValue = string | number | bigint | Uint8Array | null
 export type SQLiteAPI = {
   open_v2: (filename: string, flags?: number, vfs?: string) => Promise<number>
   close: (db: number) => Promise<number>
-  statements: (
-    db: number,
-    sql: string,
-    options?: { unscoped?: boolean },
-  ) => AsyncIterable<number>
+  statements: (db: number, sql: string, options?: { unscoped?: boolean }) => AsyncIterable<number>
   finalize: (statement: number) => Promise<number>
   bind_collection: (statement: number, values: SQLiteValue[]) => number
   step: (statement: number) => Promise<number>
@@ -73,8 +69,7 @@ export default class DatabaseDriver {
     schemaVersion: number,
     dbName: string,
   ): Promise<
-    | { code: 'ok' | 'schema_needed' }
-    | { code: 'migrations_needed'; databaseVersion: number }
+    { code: 'ok' | 'schema_needed' } | { code: 'migrations_needed'; databaseVersion: number }
   > {
     const databaseVersion = await this.getUserVersion()
     if (databaseVersion === 0 && (await this.queryRaw(USER_OBJECTS_QUERY)).length) {
@@ -119,9 +114,10 @@ export default class DatabaseDriver {
     if (this.isCached(table, id)) {
       return id
     }
-    const rows = await this.queryRaw(`SELECT * FROM ${quoteIdentifier(table)} WHERE id = ? LIMIT 1`, [
-      id,
-    ])
+    const rows = await this.queryRaw(
+      `SELECT * FROM ${quoteIdentifier(table)} WHERE id = ? LIMIT 1`,
+      [id],
+    )
     if (!rows.length) {
       return null
     }
@@ -303,7 +299,9 @@ export default class DatabaseDriver {
             ...columns.map(({ name }) => name),
           ]
             .map(quoteIdentifier)
-            .join(', ')}) VALUES (${Array(columns.length + 3).fill('?').join(', ')})`
+            .join(', ')}) VALUES (${Array(columns.length + 3)
+            .fill('?')
+            .join(', ')})`
           for (const rawRecord of rawRecords) {
             if (!rawRecord || typeof rawRecord !== 'object' || Array.isArray(rawRecord)) {
               throw new Error('expected sync record to be an object')
