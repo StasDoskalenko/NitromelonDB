@@ -11455,5 +11455,26 @@
         "stress": 5
       }
     }
+  },
+  {
+    "sha": "b6b60e97d7c1bea60195f513e264b6b40658db48",
+    "date": "2026-12-15T18:24:45.407Z",
+    "prNumber": 303,
+    "subject": "perf(observation): make simple-query observers linear per change set (#303)",
+    "android": {
+      "iterationCount": 5,
+      "score": 95,
+      "cpu": 29.4,
+      "ram": 180,
+      "fps": 53.5
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 94,
+      "cpu": 30,
+      "ram": 179,
+      "fps": 53.1
+    }
   }
 ]
