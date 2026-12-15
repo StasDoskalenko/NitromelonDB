@@ -33,6 +33,9 @@ export default function subscribeToSimpleQuery<Record extends Model>(
 
     // Send initial matching records
     const matchingRecords: Record[] = initialRecords
+    // Membership index for matchingRecords, built on the first change set (many observers never
+    // see one)
+    let matchingRecordSet: Set<Record> | null = null
     const emitCopy = () => !unsubscribed && subscriber(matchingRecords.slice(0))
     emitCopy()
 
@@ -61,10 +64,14 @@ export default function subscribeToSimpleQuery<Record extends Model>(
             changeSetArg: typeof changeSet,
             matcherArg: Matcher<Record>,
             records: Record[],
+            recordSet: Set<Record>,
           ) => boolean
         }
       ).default
-      const shouldEmit = processChangeSet(changeSet, matcher, matchingRecords)
+      if (!matchingRecordSet) {
+        matchingRecordSet = new Set(matchingRecords)
+      }
+      const shouldEmit = processChangeSet(changeSet, matcher, matchingRecords, matchingRecordSet)
       if (shouldEmit || alwaysEmit) {
         emitCopy()
       }

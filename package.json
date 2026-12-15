@@ -22,6 +22,7 @@
     "check:native-syntax": "scripts/check-native-syntax",
     "benchmark:encryption": "scripts/benchmark-encryption",
     "benchmark:destroy-all": "jest --config=./jest.config.js --forceExit --testMatch '**/destroyAll.benchmark.js'",
+    "benchmark:observer": "jest --config=./jest.config.js --testMatch '**/processChangeSet.benchmark.js'",
     "test:web": "yarn --cwd examples/NotesApp test:web",
     "ci": "yarn ci:check",
     "test:metro-transform": "node ./scripts/check-metro-transform.mjs",
