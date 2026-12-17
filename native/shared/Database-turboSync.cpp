@@ -115,7 +115,14 @@ std::unordered_map<std::string, std::string> Database::loadFromSync(int jsonId, 
                         sqlite3_stmt *stmt = prepareQuery(insertSqlFor(tableName, tableSchemaArray));
                         SqliteStatement statement(stmt);
 
-                        for (ondemand::object record : records) {
+                        for (ondemand::value recordValue : records) {
+                            // Same error as web, not simdjson's own INCORRECT_TYPE text
+                            ondemand::json_type recordType = recordValue.type();
+                            if (recordType != ondemand::json_type::object) {
+                                throw std::runtime_error("expected sync record to be an object");
+                            }
+                            ondemand::object record = recordValue.get_object();
+
                             // Start every record from a clean slate: sqlite3_reset keeps bindings, so nothing
                             // bound for the previous record (its id included) can carry over.
                             sqlite3_clear_bindings(stmt);
