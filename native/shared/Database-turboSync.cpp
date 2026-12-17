@@ -116,6 +116,11 @@ std::unordered_map<std::string, std::string> Database::loadFromSync(int jsonId, 
                         SqliteStatement statement(stmt);
 
                         for (ondemand::object record : records) {
+                            // Start every record from a clean slate: sqlite3_reset keeps bindings, so nothing
+                            // bound for the previous record (its id included) can carry over.
+                            sqlite3_clear_bindings(stmt);
+                            bool idBound = false;
+
                             for (auto column : tableSchemaArray) {
                                 auto argumentsIdx = column.index + 2;
                                 if (column.isOptional) {
@@ -138,8 +143,13 @@ std::unordered_map<std::string, std::string> Database::loadFromSync(int jsonId, 
                                 auto value = valueField.value();
 
                                 if (key == "id") {
-                                    std::string_view idView = value;
-                                    sqlite3_bind_text(stmt, 1, idView.data(), (int) idView.length(), SQLITE_STATIC);
+                                    // Last `id` key wins, as with JSON.parse on web; a non-string one is checked below.
+                                    ondemand::json_type idType = value.type();
+                                    idBound = idType == ondemand::json_type::string;
+                                    if (idBound) {
+                                        std::string_view idView = value;
+                                        sqlite3_bind_text(stmt, 1, idView.data(), (int) idView.length(), SQLITE_STATIC);
+                                    }
                                     continue;
                                 }
 
@@ -163,6 +173,10 @@ std::unordered_map<std::string, std::string> Database::loadFromSync(int jsonId, 
                                 } catch (const std::out_of_range &ex) {
                                     continue;
                                 }
+                            }
+
+                            if (!idBound) {
+                                throw std::runtime_error("expected sync record id to be a string");
                             }
 
                             executeUpdate(stmt);
