@@ -29,6 +29,9 @@ const mockCollection = Object.freeze({
 
 const encoded = (clauses) => encodeQueryRaw(new Query(mockCollection, clauses).serialize())
 
+// Built at runtime: Babel's unicode-regex transform would rewrite a `/…/u` literal
+const likeAbc = new RegExp('^[^\\0]*[aA][bB][cC](?:\\0[^]*)?$', 'u')
+
 describe('LokiJS encodeQuery', () => {
   it('encodes simple queries', () => {
     expect(encoded([])).toEqual({
@@ -101,8 +104,8 @@ describe('LokiJS encodeQuery', () => {
           { col7: { $in: [1, 2, 3] } },
           { col8: { $and: [{ $nin: ['"a"', 'b', 'c'] }, { $not: { $aeq: null } }] } },
           { col9: { $between: [10, 11] } },
-          { col10: { $regex: /^.*abc$/is } },
-          { col11: { $and: [{ $not: { $eq: null } }, { $not: { $regex: /^.*abc$/is } }] } },
+          { col10: { $and: [{ $regex: likeAbc }, { $not: { $aeq: null } }] } },
+          { col11: { $and: [{ $not: { $regex: likeAbc } }, { $not: { $aeq: null } }] } },
           { col12: { $containsString: 'foo' } },
           { _status: { $ne: 'deleted' } },
         ],

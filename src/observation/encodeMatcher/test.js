@@ -3,7 +3,7 @@ import * as Q from '../../QueryDescription'
 import encodeMatcher from './index'
 import canEncodeMatcher from './canEncode'
 
-import { matchTests, naughtyMatchTests } from '../../__tests__/databaseTests'
+import { matchTests, naughtyMatchTests, naughtyLikeMatchTests } from '../../__tests__/databaseTests'
 
 const mockModelClass = { table: 'tasks' }
 const mockCollection = { modelClass: mockModelClass }
@@ -64,6 +64,27 @@ describe('SQLite encodeMatcher', () => {
         expectFalse(matcher, nonMatchingRaw)
       })
     })
+  })
+  it('passes big-list-of-naughty-string matches as Q.like patterns', () => {
+    naughtyLikeMatchTests.forEach((testCase) => {
+      const matcher = makeMatcher(testCase.query)
+      testCase.matching.forEach((matchingRaw) => expectTrue(matcher, matchingRaw))
+      testCase.nonMatching.forEach((nonMatchingRaw) => expectFalse(matcher, nonMatchingRaw))
+    })
+  })
+  it('keeps Q.like results right when more patterns are live than the regexp cache holds', () => {
+    const matchers = Array.from({ length: 200 }, (_, i) => [
+      makeMatcher([Q.where('text1', Q.like(`item ${i}%`))]),
+      makeMatcher([Q.where('text1', Q.notLike(`item ${i}%`))]),
+    ])
+    for (let round = 0; round < 2; round += 1) {
+      matchers.forEach(([likeMatcher, notLikeMatcher], i) => {
+        expectTrue(likeMatcher, { text1: `ITEM ${i}!` })
+        expectFalse(likeMatcher, { text1: `item x${i}` })
+        expectFalse(notLikeMatcher, { text1: `item ${i}` })
+        expectTrue(notLikeMatcher, { text1: `item x${i}` })
+      })
+    }
   })
   it('throws on queries it cannot encode', () => {
     unencodableQueries.forEach((query) => {

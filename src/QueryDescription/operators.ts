@@ -142,7 +142,8 @@ export function notLike(value: string): Comparison {
   return { operator: 'notLike', right: { value }, type: comparisonSymbol }
 }
 
-const nonLikeSafeRegexp = /[^a-zA-Z0-9]/g
+// `u`: one `_` per character (code point), as `_` in LIKE matches one character, emoji included
+const nonLikeSafeRegexp = new RegExp('[^a-zA-Z0-9]', 'gu')
 
 export function sanitizeLikeString(value: string): string {
   invariant(typeof value === 'string', 'Value passed to Q.sanitizeLikeString() is not a string')

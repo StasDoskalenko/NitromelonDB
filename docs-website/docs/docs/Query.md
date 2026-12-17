@@ -158,8 +158,8 @@ This queries all comments that are **both** verified **and** awesome.
 | `Q.where('likes', Q.between(10, 100))` | `likes >= 10 && likes <= 100` |
 | `Q.where('status', Q.oneOf(['published', 'draft']))` | `['published', 'draft'].includes(status)` |
 | `Q.where('status', Q.notIn(['archived', 'deleted']))` | `status !== 'archived' && status !== 'deleted'` |
-| `Q.where('status', Q.like('%bl_sh%'))` | `/.*bl.sh.*/i` (See note below!) |
-| `Q.where('status', Q.notLike('%bl_sh%'))` | `/^((!?.*bl.sh.*).)*$/i` (Inverse regex match) (See note below!) |
+| `Q.where('status', Q.like('%bl_sh%'))` | `status LIKE '%bl_sh%'` (See note below!) |
+| `Q.where('status', Q.notLike('%bl_sh%'))` | `status NOT LIKE '%bl_sh%'` (See note below!) |
 | `Q.where('status', Q.includes('promoted'))` | `status.includes('promoted')` |
 
 ### LIKE / NOT LIKE
@@ -174,7 +174,9 @@ usersCollection.query(
 
 where `"jas"` can be changed dynamically with user input.
 
-Note that the behavior of `Q.like` is not exact and can differ somewhat between implementations (SQLite vs LokiJS). For instance, while the comparison is case-insensitive, SQLite cannot by default compare non-ASCII characters case-insensitively (unless you install ICU extension). Use `Q.like` for user input search, but not for tasks that require a precise matching behavior.
+`Q.like` follows SQLite's built-in `LIKE` everywhere: in SQLite fetches, and in the JavaScript matcher that observers (on every adapter) and the LokiJS adapter use. `%` matches any run of characters, `_` matches exactly one character (an emoji counts as one), and every other character means itself. Matching is case-insensitive for ASCII letters only, so `Q.like('é%')` does not match `'École'`. `null` never matches `Q.like` or `Q.notLike`.
+
+The JavaScript matcher does not follow a SQLite build with the ICU extension, which folds non-ASCII case too: there, observed lists could drift from a fresh fetch.
 
 **Note:** It's NOT SAFE to use `Q.like` and `Q.notLike` with user input directly, because special characters like `%` or `_` are not escaped. Always sanitize user input like so:
 ```js

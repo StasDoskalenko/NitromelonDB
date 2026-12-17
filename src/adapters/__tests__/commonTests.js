@@ -9,7 +9,12 @@ import * as Q from '../../QueryDescription'
 import { appSchema, tableSchema } from '../../Schema'
 import { schemaMigrations, createTable, addColumns, destroyTable } from '../../Schema/migrations'
 
-import { matchTests, naughtyMatchTests, joinTests } from '../../__tests__/databaseTests'
+import {
+  matchTests,
+  naughtyMatchTests,
+  naughtyLikeMatchTests,
+  joinTests,
+} from '../../__tests__/databaseTests'
 import DatabaseAdapterCompat from '../compat'
 import {
   testSchema,
@@ -1482,6 +1487,13 @@ export default () => {
   it('[shared match test] can match strings from big-list-of-naughty-strings', async (adapter) => {
     // eslint-disable-next-line no-restricted-syntax
     for (const testCase of naughtyMatchTests) {
+      // eslint-disable-next-line no-await-in-loop
+      await performMatchTest(adapter, testCase)
+    }
+  })
+  it('[shared match test] can match big-list-of-naughty-strings as Q.like patterns', async (adapter) => {
+    // eslint-disable-next-line no-restricted-syntax
+    for (const testCase of naughtyLikeMatchTests) {
       // eslint-disable-next-line no-await-in-loop
       await performMatchTest(adapter, testCase)
     }
