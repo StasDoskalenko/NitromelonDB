@@ -12018,5 +12018,26 @@
         "stress": 5
       }
     }
+  },
+  {
+    "sha": "029558e2fdabf8b82f004e3f7a50cf51a2bd049b",
+    "date": "2026-12-17T19:10:09.246Z",
+    "prNumber": 305,
+    "subject": "fix(sync): reject Turbo sync records without a string id on native (#305)",
+    "android": {
+      "iterationCount": 5,
+      "score": 94,
+      "cpu": 25.8,
+      "ram": 179,
+      "fps": 53.2
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 95,
+      "cpu": 25.9,
+      "ram": 178,
+      "fps": 53.6
+    }
   }
 ]
