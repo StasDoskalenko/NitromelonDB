@@ -50,8 +50,10 @@ if (-not (Test-Path $unlock)) { New-Item -Path $unlock | Out-Null }
 New-ItemProperty -Path $unlock -Name AllowDevelopmentWithoutDevLicense -PropertyType DWord -Value 1 -Force | Out-Null
 
 # The frameworks the manifest depends on, which the build copies next to its signed package
-$dependencies = @(Get-ChildItem -Path (Join-Path $project "AppPackages\*_$Arch*_Test\Dependencies\$Arch\*") -Include '*.appx', '*.msix')
-if (-not $dependencies) { throw "No framework packages under $project\AppPackages\*_$($Arch)*_Test\Dependencies\$Arch" }
+# (Not -Include: Windows PowerShell's matches nothing when a folder in the path has a wildcard)
+$dependencies = @(Get-ChildItem -Path (Join-Path $project "AppPackages\*_$($Arch)_Test\Dependencies\$Arch\*") |
+    Where-Object { $_.Extension -in '.appx', '.msix' })
+if (-not $dependencies) { throw "No framework packages under $project\AppPackages\*_$($Arch)_Test\Dependencies\$Arch" }
 foreach ($dependency in $dependencies) {
   Write-Output "Installing $($dependency.Name)"
   # A newer version that's already installed also satisfies the dependency; if nothing does,
