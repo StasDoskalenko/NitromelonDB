@@ -855,8 +855,11 @@ jobs:
         # a built-in Server Core cmdlet (not a third-party module) and
         # 1920x1080 is GitHub's own confirmed-working, max-supported value.
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
-      - name: Build and deploy NotesApp (x64 Release)
-        run: yarn windows -- --arch x64 --release --logging --no-packager --no-launch
+      - name: Build NotesApp (x64 Release)
+        run: yarn windows -- --arch x64 --release --logging --no-packager --no-deploy
+      - name: Deploy NotesApp
+        # Not run-windows' deploy: VS 18's DeployAppRecipe.exe crashes on the runner image (see the script)
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File ../../scripts/ci-windows-deploy-layout.ps1 -PackageProject windows/NitromelonWindows.Package
       # The plain build for windows-encryption-upgrade, which installs it and then the encryption
       # build over it
       - uses: actions/upload-artifact@v6
@@ -931,11 +934,14 @@ jobs:
         env:
           NITROMELONDB_ENCRYPTION: 1
         run: |
-          yarn windows -- --arch x64 --release --logging --no-packager --no-launch | Tee-Object "$env:RUNNER_TEMP/build-encryption.log"
+          yarn windows -- --arch x64 --release --logging --no-packager --no-deploy | Tee-Object "$env:RUNNER_TEMP/build-encryption.log"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if (-not (Select-String -Path "$env:RUNNER_TEMP/build-encryption.log" -Pattern 'SQLite encryption build' -SimpleMatch -Quiet)) {
             Write-Output "::error::MSBuild didn't pick the encryption build"; exit 1
           }
+          # See the `windows` job's Deploy NotesApp
+          powershell -NoProfile -ExecutionPolicy Bypass -File ../../scripts/ci-windows-deploy-layout.ps1 -PackageProject windows/NitromelonWindows.Package
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Copy-Item windows/NitromelonWindows.Package/bin/x64/Release/AppX "$env:RUNNER_TEMP/AppX-encryption" -Recurse
       - name: Upgrade to the encryption build
         shell: bash
