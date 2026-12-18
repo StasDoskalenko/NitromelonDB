@@ -3,7 +3,8 @@ import fc from 'fast-check'
 
 import likeToRegexp from '../index'
 
-// The oracle: SQLite's own LIKE, as used by the SQLite adapters for fetches
+// The oracle: SQLite's own LIKE, as used by the SQLite adapters for fetches. It binds the pattern,
+// while the adapters write it into the SQL text; the two only differ for a NUL in the pattern.
 const db = new Database(':memory:')
 const likeStatement = db.prepare('select ? like ? as result').pluck()
 const sqliteLike = (value, pattern) => likeStatement.get(value, pattern) === 1
@@ -77,6 +78,16 @@ const cases = [
   ['\uffff', '\ud800', true],
   ['a\ufffe', 'A\uffff', true],
   ['\ufffe', '\ufffc', false],
+  // Runs of wildcards
+  ['%%a', 'xa', true],
+  ['a%%', 'a', true],
+  ['_%_', 'a', false],
+  ['_%_', 'ab', true],
+  ['%_%_%', 'abc', true],
+  ['%__%', 'a', false],
+  ['__%', '\ud83d\ude00a', true],
+  ['___', 'ab', false],
+  ['___', 'abc', true],
 ]
 
 describe('likeToRegexp', () => {
@@ -96,6 +107,14 @@ describe('likeToRegexp', () => {
         likeToRegexp(pattern)
       }),
     )
+  })
+
+  it('does not backtrack through runs of wildcards', () => {
+    // With one `[^\0]*` per `%`, three of them already took ~15 s here (every split of the value
+    // between the stars); thirty would never finish
+    const value = 'a'.repeat(5000)
+    expect(likeToRegexp(`${'%'.repeat(30)}x`).test(value)).toBe(false)
+    expect(likeToRegexp(`${'%_'.repeat(30)}x`).test(value)).toBe(false)
   })
 
   // Characters that have tripped the matcher before, plus wildcards and case pairs
