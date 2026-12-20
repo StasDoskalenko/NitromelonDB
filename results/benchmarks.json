@@ -12060,5 +12060,26 @@
       "ram": 179,
       "fps": 54.8
     }
+  },
+  {
+    "sha": "f7280ac5f4968f522874b442ee1d442dd58a9c76",
+    "date": "2026-12-20T19:59:48.834Z",
+    "prNumber": 307,
+    "subject": "fix: follow-ups to the Q.like matcher (#304) and Turbo sync id check (#305) (#307)",
+    "android": {
+      "iterationCount": 5,
+      "score": 93,
+      "cpu": 32.1,
+      "ram": 177,
+      "fps": 51.8
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 94,
+      "cpu": 30.7,
+      "ram": 178,
+      "fps": 52.7
+    }
   }
 ]
