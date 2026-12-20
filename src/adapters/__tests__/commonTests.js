@@ -898,6 +898,21 @@ export default () => {
       expect(await adapter.unsafeQueryRaw(query)).toEqual(rowsBefore)
     }
 
+    // A record that isn't an object fails with the same error on every adapter
+    const nonObjectChangesets = [
+      { created: [null] },
+      { created: [{ id: 'y6' }, 'y7'] },
+      { created: [42] },
+      { updated: [[]] },
+    ]
+    for (const changeSet of nonObjectChangesets) {
+      await expectToRejectWithMessage(
+        loadFromSync({ changes: { sync_tests: changeSet } }),
+        'expected sync record to be an object',
+      )
+      expect(await adapter.unsafeQueryRaw(query)).toEqual(rowsBefore)
+    }
+
     // With a duplicate `id` key the last one wins, as JSON.parse does on web.
     const loadRawSyncJson = async (json) => {
       const id = Math.round(Math.random() * 1000 * 1000 * 1000)

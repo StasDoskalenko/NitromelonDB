@@ -200,6 +200,10 @@ describe('wa-sqlite DatabaseDriver contract', () => {
     ['a later record has no id', [{ id: 'a', name: 'has id' }, { name: 'no id' }]],
     ['a record has a non-string id', [{ id: 'a' }, { id: 42 }]],
     ['a record has a null id', [{ id: null }]],
+    [
+      'a record in the middle has no id',
+      [{ id: 'a' }, { name: 'no id' }, { id: 'b', name: 'after the bad one' }],
+    ],
   ])('rejects sync JSON when %s, and rolls back', async (_label, created) => {
     const { api, driver } = makeDriver()
     await expect(
@@ -214,8 +218,8 @@ describe('wa-sqlite DatabaseDriver contract', () => {
     expect(sqls).toContain('ROLLBACK TRANSACTION')
     expect(sqls).not.toContain('COMMIT TRANSACTION')
     // Only the records before the bad one were inserted.
-    const goodRecords = created.filter(({ id }) => typeof id === 'string')
-    expect(sqls.filter((sql) => sql.startsWith('INSERT'))).toHaveLength(goodRecords.length)
+    const recordsBeforeBadOne = created.findIndex(({ id }) => typeof id !== 'string')
+    expect(sqls.filter((sql) => sql.startsWith('INSERT'))).toHaveLength(recordsBeforeBadOne)
   })
 
   describe('destroyMatching', () => {
