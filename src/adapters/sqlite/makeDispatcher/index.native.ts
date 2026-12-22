@@ -201,9 +201,10 @@ class SqliteSyncDispatcher implements SqliteDispatcher {
 }
 
 // Native encryption errors start with their code (`[encryption_key_invalid] ...`, see
-// native/shared/SqliteEncryption.h), and so do set-up and reset errors (`[database_full] ...`, see
-// rethrowWithErrorCode in native/nitro/HybridNitromelonDatabase.cpp). Nitro passes only the
-// message, so put it back on error.code
+// native/shared/SqliteEncryption.h), and so do errors from opening, setting up, migrating,
+// resetting and writing (`[database_full] ...`, see rethrowWithErrorCode in
+// native/nitro/HybridNitromelonDatabase.cpp). Nitro passes only the message, so put it back on
+// error.code
 const NATIVE_ERROR_CODE =
   /\[(encryption_unavailable|encryption_key_invalid|encryption_key_required|database_not_encrypted|rekey_failed|encryption_salt_missing|database_full|database_busy|database_io|database_corrupt|database_error)\]/
 

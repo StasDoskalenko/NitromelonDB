@@ -108,4 +108,41 @@ describe('withErrorCode', () => {
     dispatcher.call('setUpWithSchema', ['test', 'create table x (id);', 1], setUp)
     expect(setUp.mock.calls[0][0].error.code).toBe('database_busy')
   })
+
+  it.each([
+    ['batchJSI', 'batch', [[]]],
+    ['batchJSON', 'batch', [[]]],
+    ['setUpWithMigrations', 'setUpWithMigrations', ['test', 'create table x (id);', 1, 2]],
+    ['initialize', 'initialize', ['test', 1]],
+    ['unsafeExecuteMultiple', 'unsafeExecuteMultiple', ['delete from x;']],
+  ])('sets error.code when native %s throws', (nativeMethod, method, args) => {
+    const dispatcher = makeDispatcher('nitro', 1, 'test', options)
+    const message =
+      '[database_full] Failed to write to the database - Failed to execute db update - sqlite error 13 (database or disk is full)'
+    mockDb[nativeMethod] = jest.fn(() => {
+      throw new Error(message)
+    })
+    const errorListener = jest.fn()
+    dispatcher._unsafeErrorListener = errorListener
+    const callback = jest.fn()
+    dispatcher.call(method, args, callback)
+    expect(mockDb[nativeMethod]).toHaveBeenCalledTimes(1)
+    const { error } = callback.mock.calls[0][0]
+    expect(error.code).toBe('database_full')
+    // The SQLite message and its extended code stay in the text
+    expect(error.message).toBe(message)
+    expect(errorListener).toHaveBeenCalledWith(error)
+  })
+
+  it('leaves a constraint failure without a code', () => {
+    const dispatcher = makeDispatcher('nitro', 1, 'test', options)
+    mockDb.batchJSI = jest.fn(() => {
+      throw new Error(
+        'Failed to execute db update - sqlite error 1555 (UNIQUE constraint failed: tasks.id)',
+      )
+    })
+    const callback = jest.fn()
+    dispatcher.call('batch', [[]], callback)
+    expect(callback.mock.calls[0][0].error.code).toBe(undefined)
+  })
 })

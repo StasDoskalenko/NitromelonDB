@@ -83,7 +83,10 @@ class Database {
       // eslint-disable-next-line no-console
       this.instance = new codec.Sqlite(path, { verboze: console.log })
     } catch (error) {
-      throw new Error(`Failed to open the database. - ${(error as Error).message}`)
+      // Keeps SQLite's code (SQLITE_CANTOPEN, ...), which DatabaseBridge turns into error.code
+      throw Object.assign(new Error(`Failed to open the database. - ${(error as Error).message}`), {
+        code: (error as { code?: unknown }).code,
+      })
     }
 
     if (!this.instance || !this.instance.open) {

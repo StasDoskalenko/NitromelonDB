@@ -2,7 +2,16 @@
 import { toPromise } from '../../../utils/fp/Result'
 import { taskQuery } from '../helpers'
 import SQLiteAdapter from '../../sqlite/index'
-import { cleanupDb, createFileAdapter, fileDbName, openFileAdapter, testSchema } from './helpers'
+import { appSchema, tableSchema } from '../../../Schema'
+import { schemaMigrations, createTable, unsafeExecuteSql } from '../../../Schema/migrations'
+import {
+  cleanupDb,
+  createFileAdapter,
+  execOnConnection,
+  fileDbName,
+  openFileAdapter,
+  testSchema,
+} from './helpers'
 
 /**
  * Database-level adapter tests (LocalStorage, ID cache across reopen, closing the connection).
@@ -79,11 +88,21 @@ export function failedSetUpTests(it) {
     // worker and keeps throwing the SqliteError class of the first test file that loaded it, which
     // extends that file's Error, not this one's. This still rejects null and non-errors
     expect(Object.prototype.toString.call(error)).toBe('[object Error]')
-    // Only native (Nitro) errors carry a code
-    if (isNitro(platform)) {
+    // Native and Node errors carry a code (web doesn't yet)
+    if (hasCodes(platform)) {
       expect(error.code).toBe(code)
     }
   }
+  const hasCodes = (platform) => isNitro(platform) || platform === 'node'
+  const rejection = async (promise) => {
+    try {
+      await promise
+    } catch (e) {
+      return e
+    }
+    return null
+  }
+  const close = (underlying) => toPromise((callback) => underlying.unsafeCloseConnection(callback))
 
   it('a set-up that fails rejects with a code, and the file can be set up afterwards', async (_adapter, AdapterClass, _extra, platform) => {
     if (AdapterClass.name === 'LokiJSAdapter') return
@@ -147,6 +166,134 @@ export function failedSetUpTests(it) {
       expect(await reopened.count(taskQuery())).toBe(1)
     } finally {
       await toPromise((callback) => reopenedUnderlying.unsafeCloseConnection(callback))
+      cleanupDb(dbName, platform)
+    }
+  })
+
+  it('a write that runs out of room rejects with database_full, and keeps the SQLite message', async (_adapter, AdapterClass, _extra, platform) => {
+    if (!hasCodes(platform)) return
+
+    const { adapter, underlying, dbName } = await createFileAdapter(platform)
+    try {
+      await adapter.batch([['create', 'tasks', { id: 't1', text1: 'fits' }]])
+      // As on a full disk: the file can't grow past the pages it has
+      await execOnConnection(underlying, platform, 'pragma max_page_count = 1;')
+      const big = 'x'.repeat(2000)
+      const creates = Array.from({ length: 50 }, (_, i) => [
+        'create',
+        'tasks',
+        { id: `big${i}`, text1: big },
+      ])
+
+      const batchError = await rejection(adapter.batch(creates))
+      expectCode(batchError, platform, 'database_full')
+      expect(batchError.message).toMatch(/database or disk is full/)
+
+      const executeError = await rejection(
+        adapter.unsafeExecute({
+          sqls: creates.map((_, i) => [
+            'insert into tasks (id, text1) values (?, ?)',
+            [`raw${i}`, big],
+          ]),
+        }),
+      )
+      expectCode(executeError, platform, 'database_full')
+
+      // Both rolled back
+      expect(await adapter.count(taskQuery())).toBe(1)
+    } finally {
+      await close(underlying)
+      cleanupDb(dbName, platform)
+    }
+  })
+
+  it('a write blocked by another connection rejects with database_busy', async (_adapter, AdapterClass, _extra, platform) => {
+    if (!hasCodes(platform)) return
+
+    const { adapter, underlying, dbName } = await createFileAdapter(platform)
+    const { underlying: holder } = await openFileAdapter(dbName)
+    try {
+      // Fail at once rather than after the 5 s busy timeout
+      await execOnConnection(underlying, platform, 'pragma busy_timeout = 0;')
+      await execOnConnection(holder, platform, 'begin exclusive;')
+
+      const error = await rejection(adapter.batch([['create', 'tasks', { id: 't1', text1: 'a' }]]))
+      expectCode(error, platform, 'database_busy')
+      expect(error.message).toMatch(/database is locked/)
+
+      // Once the lock is gone, the same write goes through
+      await execOnConnection(holder, platform, 'rollback;')
+      await adapter.batch([['create', 'tasks', { id: 't1', text1: 'a' }]])
+      expect(await adapter.count(taskQuery())).toBe(1)
+    } finally {
+      await close(holder)
+      await close(underlying)
+      cleanupDb(dbName, platform)
+    }
+  })
+
+  it('a constraint failure is not a database fault: it keeps its message and has no code', async (_adapter, AdapterClass, _extra, platform) => {
+    if (!hasCodes(platform)) return
+
+    const { adapter, underlying, dbName } = await createFileAdapter(platform)
+    try {
+      await adapter.batch([['create', 'tasks', { id: 't1', text1: 'first' }]])
+      const error = await rejection(
+        adapter.batch([['create', 'tasks', { id: 't1', text1: 'same id' }]]),
+      )
+      expect(Object.prototype.toString.call(error)).toBe('[object Error]')
+      expect(error.message).toMatch(/UNIQUE constraint failed/)
+      expect(error.code).toBe(undefined)
+      if (platform === 'node') {
+        expect(error.sqliteCode).toBe('SQLITE_CONSTRAINT_PRIMARYKEY')
+      }
+    } finally {
+      await close(underlying)
+      cleanupDb(dbName, platform)
+    }
+  })
+
+  it('a migration that fails rejects with a code, and passes the same error to onError and onSetUpError', async (_adapter, AdapterClass, _extra, platform) => {
+    if (!hasCodes(platform)) return
+
+    const { adapter, underlying, dbName } = await createFileAdapter(platform)
+    await adapter.batch([['create', 'tasks', { id: 't1', text1: 'kept' }]])
+    await close(underlying)
+
+    const labels = { name: 'labels', columns: [{ name: 'name', type: 'string' }] }
+    const schemaV2 = appSchema({
+      version: 2,
+      tables: [...Object.values(testSchema.tables), tableSchema(labels)],
+    })
+    const migrationsTo2 = (steps) =>
+      schemaMigrations({ migrations: [{ toVersion: 2, steps: [...steps, createTable(labels)] }] })
+
+    const migrationErrors = []
+    const setUpErrors = []
+    const migrating = new SQLiteAdapter({
+      dbName,
+      schema: schemaV2,
+      // As on a full disk: the new table doesn't fit
+      migrations: migrationsTo2([unsafeExecuteSql('pragma max_page_count = 1;')]),
+      migrationEvents: { onError: (e) => migrationErrors.push(e) },
+      onSetUpError: (e) => setUpErrors.push(e),
+    })
+    const error = await rejection(migrating.initializingPromise)
+    expectCode(error, platform, 'database_full')
+    expect(error.message).toMatch(/database or disk is full/)
+    expect(migrationErrors).toEqual([error])
+    expect(setUpErrors).toEqual([error])
+    await close(migrating)
+
+    // Rolled back: the same migration, with room, runs and keeps the data
+    const { adapter: migrated, underlying: migratedUnderlying } = await openFileAdapter(dbName, {
+      schema: schemaV2,
+      migrations: migrationsTo2([]),
+    })
+    try {
+      expect(await migrated.count(taskQuery())).toBe(1)
+    } finally {
+      await close(migratedUnderlying)
       cleanupDb(dbName, platform)
     }
   })
