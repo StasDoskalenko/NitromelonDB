@@ -338,8 +338,28 @@ static void rekeyKeepsCommitDurability() {
     CHECK(scalar(db, "pragma synchronous") == "1");
     CHECK(scalar(db, "pragma fullfsync") == "0");
 
+    // ...but the re-key itself, which rewrites every page under a rollback journal, runs with FULL:
+    // NORMAL there can leave a corrupt file after a power loss partway through
+    std::vector<std::string> statements;
+    sqlite3_trace_v2(
+        db, SQLITE_TRACE_STMT,
+        [](unsigned, void *context, void *, void *sql) -> int {
+            static_cast<std::vector<std::string> *>(context)->push_back(static_cast<const char *>(sql));
+            return 0;
+        },
+        &statements);
+    CHECK(!rekey(db, path, "k3", "k4"));
+    sqlite3_trace_v2(db, 0, nullptr, nullptr);
+    auto at = [&](const std::string &sql) {
+        return std::find(statements.begin(), statements.end(), sql) - statements.begin();
+    };
+    CHECK(at("pragma journal_mode = delete") < at("pragma synchronous = FULL"));
+    CHECK(at("pragma synchronous = FULL") < at("pragma journal_mode = wal"));
+    CHECK(at("pragma journal_mode = wal") < static_cast<long>(statements.size()));
+    CHECK(scalar(db, "pragma synchronous") == "1");
+
     CHECK(exec(db, "pragma synchronous = FULL; pragma fullfsync = on;") == SQLITE_OK);
-    CHECK(rekey(db, path, "k3", ""));
+    CHECK(rekey(db, path, "k4", ""));
     CHECK(db != nullptr);
     CHECK(scalar(db, "pragma fullfsync") == "0");
     sqlite3_close(db);

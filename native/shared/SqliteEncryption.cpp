@@ -745,7 +745,18 @@ void rekey(sqlite3 *&db, const std::string &resolvedPath, const std::string &cur
                         currentPassphrase.empty() ? RekeyProgress::Operation::Encrypt
                                                   : RekeyProgress::Operation::Rekey);
     bool wasWal = leaveWal(db);
+    // The re-key rewrites every page under a rollback journal. There, synchronous = NORMAL (which
+    // SQLiteAdapter's commitDurability: 'normal' sets explicitly, so it outlasts leaving WAL) can
+    // leave a corrupt file after a power loss partway through: re-key with FULL, then put it back
+    std::string synchronous = scalarText(db, "pragma synchronous");
+    bool raisedSynchronous = synchronous == "0" || synchronous == "1";
+    if (raisedSynchronous) {
+        exec(db, "pragma synchronous = FULL");
+    }
     auto restoreWal = [&]() {
+        if (raisedSynchronous) {
+            exec(db, ("pragma synchronous = " + synchronous).c_str());
+        }
         if (wasWal) {
             exec(db, "pragma journal_mode = wal");
         }
