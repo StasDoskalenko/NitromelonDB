@@ -1,7 +1,7 @@
 ---
 title: 'Setup'
 hide_title: true
-description: 'Create the adapter and the Database for React Native, Node.js, Electron and the web, and initialize the database.'
+description: "Create the adapter and the Database for React Native, Node.js, Electron and the web, and initialize the database."
 ---
 
 # Set up your app for WatermelonDB
@@ -23,7 +23,7 @@ export default appSchema({
   version: 1,
   tables: [
     // We'll add tableSchemas here later
-  ],
+  ]
 })
 ```
 
@@ -67,10 +67,10 @@ const adapter = new SQLiteAdapter({
   // Advanced: Encryption
   // encryption: { passphrase: () => readPassphraseFromKeychain() },
   // (optional, but you should implement this method)
-  onSetUpError: (error) => {
+  onSetUpError: error => {
     // Database failed to load -- offer the user to reload the app or log out.
     // To start over, call database.unsafeResetDatabase() (see Migrations: "Database reseting and other edge cases")
-  },
+  }
 })
 
 // Then, make a Watermelon database from it!
@@ -111,7 +111,7 @@ When opening, setting up, migrating, resetting or writing to the database fails 
 | `database_corrupt` | `SQLITE_CORRUPT`, `SQLITE_NOTADB` | The file is damaged. `database.unsafeResetDatabase()` starts over |
 | `database_error`   | any other                         | Anything else, for example SQL a migration can't run              |
 
-The message keeps SQLite's own message and extended error code. On Node.js, SQLite's code (`SQLITE_FULL`, `SQLITE_IOERR_WRITE`, ...) is on `error.sqliteCode`. A constraint failure (`UNIQUE constraint failed`, ...) is not a fault of the database, so it has no `error.code`, only its message. An error NitromelonDB raises itself while opening or writing (a malformed sync payload, a database with tables but no schema version) also keeps only its message. Encryption errors keep their own codes (see [Encryption: Troubleshooting](./Encryption/Troubleshooting.md)). Reads (queries, `find`, `count`) don't get these codes yet (on Node.js they keep SQLite's `SQLITE_*` code), and neither does the web adapter.
+The message keeps SQLite's own message and extended error code. On Node.js, SQLite's code (`SQLITE_FULL`, `SQLITE_IOERR_WRITE`, ...) is on `error.sqliteCode`. A write that breaks a constraint (`UNIQUE constraint failed`, ...) is not a fault of the database, so it has no `error.code`, only its message; in a set-up or migration, a constraint failure is `database_error`. An error NitromelonDB raises itself while opening or writing (a malformed sync payload, a database with tables but no schema version) also keeps only its message. Encryption errors keep their own codes (see [Encryption: Troubleshooting](./Encryption/Troubleshooting.md)). Reads (queries, `find`, `count`) don't get these codes yet (on Node.js they keep SQLite's `SQLITE_*` code), and neither does the web adapter.
 
 ## Database initialization
 
@@ -157,7 +157,6 @@ and E2E test fixtures, with some real caveats for production use on a database t
 have data. See [Database seeding](./Advanced/Seeding.md) for the full picture.
 
 ## Electron (SQLite)
-
 Electron requires a little extra set up since we have to use IPC between our renderer and main processes to execute queries and return the response. However, if you'd like to use LokiJS instead of SQLite you can skip this section and go to the Web section below.
 
 Let's set things up on the renderer side first.
@@ -174,8 +173,8 @@ const adapter = new RemoteAdapter({
   schema,
   migrations,
   handler: (op, args, callback) => {
-    electronAPI.handleAdapter({ op, args }).then((res) => callback(res[0]))
-  },
+    electronAPI.handleAdapter({op, args}).then((res) => callback(res[0]))
+  }
 })
 
 const database = new Database({
@@ -187,29 +186,27 @@ const database = new Database({
 
 export default database
 ```
-
-Whenever Watermelon needs to interact with the database, it will do so through the remote adapter which in turn sends queries to sqlite over the Electron IPC bridge via the handler callback.
+Whenever Watermelon needs to interact with the database, it will do so through the remote adapter which in turn sends queries to sqlite over the Electron IPC bridge via the handler callback. 
 
 Now that our renderer is all set, let's set up the other side in `main.js`:
-
 ```js
-import SQLiteAdapter from 'nitromelondb/adapters/sqlite'
-import schema from './model/schema'
-import migrations from './model/migrations'
+import SQLiteAdapter from "nitromelondb/adapters/sqlite";
+import schema from './model/schema'; 
+import migrations from './model/migrations';
 
 mainWindow.webContents.on('did-finish-load', () => {
   const adapter = new SQLiteAdapter({
     schema,
-    migrations,
+    migrations
   })
 
   async function handleAdapter(_, dispatch) {
     return new Promise((res) => {
-      const { op, args } = dispatch
+      const { op, args } = dispatch;
       adapter[op](...args, (...resp) => res(resp))
     })
   }
-
+  
   ipcMain.removeHandler('db:handle')
   ipcMain.handle('db:handle', handleAdapter)
 })
@@ -220,18 +217,17 @@ Above, we've set up the adapter that will actually interact with our SQLite data
 Note that we're re-instantiating the adapter inside a `'did-finish-load'` event handler. This ensures the cache maintained in the renderer and main is kept consistent during reloads (manually or due to HMR).
 
 We still need to expose this event to our renderer so in `preload.js` we'll add the following:
-
 ```js
 import { contextBridge, ipcRenderer } from 'electron'
 
 contextBridge.exposeInMainWorld('electronAPI', {
-  handleAdapter: (...args) => ipcRenderer.invoke('db:handle', ...args),
+  handleAdapter: (...args) => ipcRenderer.invoke('db:handle', ...args)
 })
 ```
 
 ## Web (LokiJS)
 
-This set up is suitable for web apps.
+This set up is suitable for web apps. 
 
 ```js
 import LokiJSAdapter from 'nitromelondb/adapters/lokijs'
@@ -266,13 +262,13 @@ const adapter = new LokiJSAdapter({
         window.location.reload()
       }
     },
-  },
+  }
 })
 
 // The rest is the same!
 ```
 
----
+* * *
 
 ## Next steps
 

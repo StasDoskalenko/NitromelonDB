@@ -297,4 +297,60 @@ export function failedSetUpTests(it) {
       cleanupDb(dbName, platform)
     }
   })
+
+  it('a migration that breaks a constraint rejects with database_error', async (_adapter, AdapterClass, _extra, platform) => {
+    if (!hasCodes(platform)) return
+
+    const { adapter, underlying, dbName } = await createFileAdapter(platform)
+    await adapter.batch([
+      ['create', 'tasks', { id: 't1', text1: 'same' }],
+      ['create', 'tasks', { id: 't2', text1: 'same' }],
+    ])
+    await close(underlying)
+
+    const migrationErrors = []
+    const migrating = new SQLiteAdapter({
+      dbName,
+      schema: appSchema({ version: 2, tables: Object.values(testSchema.tables) }),
+      migrations: schemaMigrations({
+        migrations: [
+          {
+            toVersion: 2,
+            steps: [unsafeExecuteSql('create unique index tasks_text1 on tasks (text1);')],
+          },
+        ],
+      }),
+      migrationEvents: { onError: (e) => migrationErrors.push(e) },
+    })
+    try {
+      const error = await rejection(migrating.initializingPromise)
+      // Unlike a write, a migration that can't run is a broken set-up
+      expectCode(error, platform, 'database_error')
+      expect(error.message).toMatch(/UNIQUE constraint failed/)
+      expect(migrationErrors).toEqual([error])
+    } finally {
+      await close(migrating)
+      cleanupDb(dbName, platform)
+    }
+  })
+
+  it('a database SQLite cannot open rejects with database_error', async (_adapter, AdapterClass, _extra, platform) => {
+    if (!hasCodes(platform)) return
+
+    const setUpErrors = []
+    // A directory: SQLite fails to open it (SQLITE_CANTOPEN)
+    const underlying = new SQLiteAdapter({
+      dbName: '/',
+      schema: testSchema,
+      onSetUpError: (e) => setUpErrors.push(e),
+    })
+    try {
+      const error = await rejection(underlying.initializingPromise)
+      expectCode(error, platform, 'database_error')
+      expect(error.message).toMatch(/unable to open database file/)
+      expect(setUpErrors).toEqual([error])
+    } finally {
+      await close(underlying)
+    }
+  })
 }

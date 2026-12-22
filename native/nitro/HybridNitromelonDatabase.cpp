@@ -217,8 +217,6 @@ private:
 // Errors from opening, setting up, migrating, resetting and writing start with a code in brackets,
 // which JS puts on error.code (see withErrorCode in src/adapters/sqlite/makeDispatcher/index.native.ts),
 // so an app can tell a full disk or a lock (try again later) from a damaged file (reset).
-// nullptr: a constraint failure isn't a fault of the database (the data broke a rule), so it keeps
-// only its message.
 const char* sqliteErrorCode(int extendedCode) {
   switch (extendedCode & 0xff) {
     case SQLITE_FULL:
@@ -230,17 +228,16 @@ const char* sqliteErrorCode(int extendedCode) {
     case SQLITE_CORRUPT:
     case SQLITE_NOTADB:
       return "database_corrupt";
-    case SQLITE_CONSTRAINT:
-      return nullptr;
     default:
       return "database_error";
   }
 }
 
 // Called from a catch block. Rethrows the current exception with a code in front, and logs it.
-// An error that already has a code (encryption) is rethrown as it is. With onlySqliteErrors, so is
-// any error SQLite didn't report (a malformed batch or sync payload, a refused set-up): resetting the
-// database wouldn't fix those.
+// An error that already has a code (encryption) is rethrown as it is. With onlySqliteErrors (opening
+// and writing), so is any error SQLite didn't report (a malformed batch or sync payload, a refused
+// set-up): resetting the database wouldn't fix those. So is a constraint failure: the data broke a
+// rule, the database is fine. In a set-up, migration or reset it's a broken set-up: database_error.
 [[noreturn]] void rethrowWithErrorCode(const std::string& description, bool onlySqliteErrors = false) {
   try {
     throw;
@@ -250,12 +247,11 @@ const char* sqliteErrorCode(int extendedCode) {
     // Nothing was done to a closed database: it keeps its own error, not a database_* code
     throw;
   } catch (const ::watermelondb::SqliteError& ex) {
-    const char* code = sqliteErrorCode(ex.code);
-    if (!code) {
+    if (onlySqliteErrors && (ex.code & 0xff) == SQLITE_CONSTRAINT) {
       throw;
     }
     consoleError(description + " - " + ex.what());
-    throw std::runtime_error("[" + std::string(code) + "] " + description + " - " + ex.what());
+    throw std::runtime_error("[" + std::string(sqliteErrorCode(ex.code)) + "] " + description + " - " + ex.what());
   } catch (const std::exception& ex) {
     if (onlySqliteErrors) {
       throw;
