@@ -7,6 +7,7 @@ import { schemaMigrations, createTable, unsafeExecuteSql } from '../../../Schema
 import {
   cleanupDb,
   createFileAdapter,
+  unopenableDbName,
   execOnConnection,
   fileDbName,
   openFileAdapter,
@@ -338,9 +339,9 @@ export function failedSetUpTests(it) {
     if (!hasCodes(platform)) return
 
     const setUpErrors = []
-    // A directory: SQLite fails to open it (SQLITE_CANTOPEN)
+    const { dbName, remove } = unopenableDbName(platform)
     const underlying = new SQLiteAdapter({
-      dbName: '/',
+      dbName,
       schema: testSchema,
       onSetUpError: (e) => setUpErrors.push(e),
     })
@@ -351,6 +352,7 @@ export function failedSetUpTests(it) {
       expect(setUpErrors).toEqual([error])
     } finally {
       await close(underlying)
+      remove()
     }
   })
 }

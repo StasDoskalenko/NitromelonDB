@@ -91,6 +91,22 @@ export async function execOnConnection(underlying, platform, sql) {
 }
 
 /**
+ * A database name SQLite can't open (SQLITE_CANTOPEN). On device that's `/`, a directory. On Node
+ * it's a file inside a regular file, which fails on every OS (`/.db`, what the driver makes of `/`,
+ * is writable on some machines). `remove()` deletes what it made.
+ */
+export function unopenableDbName(platform) {
+  if (platform !== 'node') {
+    return { dbName: '/', remove: () => {} }
+  }
+  const fs = nodeFs()
+  const parent = `.tmp/test-sqlite-file-${Math.random().toString(36).slice(2, 10)}`
+  fs.mkdirSync('.tmp', { recursive: true })
+  fs.writeFileSync(parent, 'not a directory')
+  return { dbName: `${parent}/test.db`, remove: () => fs.rmSync(parent, { force: true }) }
+}
+
+/**
  * Clean up a file-backed test database and its sidecars.
  * On node: removes .tmp/<name>.db
  * On device: no-op (no FS API in the RN bundle).
