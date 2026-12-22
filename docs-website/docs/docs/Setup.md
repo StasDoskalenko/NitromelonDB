@@ -62,6 +62,9 @@ const adapter = new SQLiteAdapter({
   // Recommended for new apps: faster number comparisons and sorting. Adding it to an existing app?
   // Check its raw SQL first -- see Performance
   storeWholeNumbersAsIntegers: true,
+  // (optional) 'full' so that a power loss can't undo a write that returned, at a cost per write
+  // transaction; 'normal' for faster writes. Left out: the platform's default -- see Performance
+  // commitDurability: 'full',
   // (optional) open an encrypted database. Needs the encryption build (on Node,
   // better-sqlite3-multiple-ciphers) -- see
   // Advanced: Encryption
@@ -96,6 +99,8 @@ const database = new Database({
 ```
 
 `storeWholeNumbersAsIntegers` stores whole numbers as SQLite `INTEGER` instead of `REAL`, which SQLite compares and sorts faster. Queries built with `Q`, models and sync work the same either way, but raw SQL can see the difference (for example, `/` divides integers as integers). For an existing app, follow [Performance](./Advanced/Performance.md) to check its raw SQL before turning it on; data already stored converts in the background.
+
+`commitDurability` chooses how hard each commit is pushed to the storage. Left out, each platform keeps what it did before (iOS can lose the last writes on a power loss or OS crash, Android waits for the storage on every commit). See [Commit durability](./Advanced/Performance.md#commit-durability-opt-in) for the trade-off.
 
 To encrypt the database, see [Encryption](./Encryption/Intro.md): it's an opt-in build (one line in your app's `package.json`), then the `encryption` option above. On Node.js and Electron, install `better-sqlite3-multiple-ciphers` instead (see [Encryption](./Encryption/Setup.md#nodejs-and-electron)).
 

@@ -44,6 +44,7 @@ export const makeDispatcher = (
   options: SqliteDispatcherOptions,
 ): SqliteDispatcher => {
   DatabaseBridge.setStoreWholeNumbersAsIntegers(tag, options.storeWholeNumbersAsIntegers)
+  DatabaseBridge.setCommitDurability(tag, options.commitDurability)
   DatabaseBridge.setEncryption(
     tag,
     options.passphrase

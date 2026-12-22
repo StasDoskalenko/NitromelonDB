@@ -13,7 +13,7 @@ description: 'What the encryption build changes (engine, iOS SQLite settings, fi
 
 **On iOS** it replaces the system SQLite. To keep behavior the same, it is built with the settings of Apple's SQLite that an app can notice:
 
-- WAL commits without `fsync` (`synchronous = NORMAL`), and a full sync at checkpoints, so writes are as fast as before,
+- WAL commits without `fsync` (`synchronous = NORMAL`), and a full sync (`F_FULLFSYNC`) at checkpoints, so writes are as fast as before. As with Apple's SQLite, a power loss or OS crash can then undo the writes since the last checkpoint (the database stays intact); `commitDurability: 'full'` makes every commit wait for the storage instead (see [Commit durability](../Advanced/Performance.md#commit-durability-opt-in)),
 - full-text search (FTS3, FTS4, FTS5), R*Tree and math functions, for anyone using them through `Q.unsafeSqlQuery`,
 - up to 500,000 bound variables per statement.
 
@@ -61,7 +61,7 @@ What this means:
 - **The switch alone costs nothing.** Without a key, the encryption build is as fast as the default build.
 - **Opening costs the key derivation once**: PBKDF2-HMAC-SHA512 with 256,000 iterations, SQLCipher 4's default, which is what makes guessing a passphrase slow. It's pure CPU, so it grows the most on a slow phone: expect several times the desktop figure there, and measure it on the slowest device you support. It happens once per launch, while the database opens.
 - **Each page read from the file is decrypted and its HMAC checked**, about 7 µs per 4 KB page here. Pages in SQLite's page cache are already decrypted, so the queries a screen repeats (indexes, recent records) cost the same as without encryption. Queries that read pages that aren't in the cache take four to seven times as long (full scans about four times). In absolute terms they stay small: a lookup by id went from 2 µs to 9 µs, a 50-row range query from 7 µs to 52 µs.
-- **Writes** encrypt and authenticate each page written, about twice the time here. On Android, NitromelonDB commits with `synchronous = FULL` in both builds, so commits wait for the disk, and the cipher's share of a write is smaller.
+- **Writes** encrypt and authenticate each page written, about twice the time here. On Android, NitromelonDB commits with `synchronous = FULL` in both builds by default (`commitDurability` changes it), so commits wait for the disk, and the cipher's share of a write is smaller.
 - **Encrypting an existing database** takes about 0.7 seconds per 100 MB here: it rewrites every page (see [Existing users](./ExistingUsers.md)).
 
 Run `yarn benchmark:encryption` in a clone of the repository to measure on your own machine. It prints these tables.

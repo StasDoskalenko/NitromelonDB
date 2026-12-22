@@ -70,6 +70,9 @@ private:
   // Raw rather than in the Nitro spec, so JS can feature-detect it on older native builds
   jsi::Value setStoreWholeNumbersAsIntegers(jsi::Runtime& runtime, const jsi::Value& thisValue, const jsi::Value* args,
                                             size_t count);
+  // SQLiteAdapter's commitDurability. Raw for the same reason
+  jsi::Value setCommitDurability(jsi::Runtime& runtime, const jsi::Value& thisValue, const jsi::Value* args,
+                                 size_t count);
 
   ::watermelondb::Database& database();
   // platform::onDestroy: the React Native runtime is going away. Closes the file like unsafeClose(),
@@ -94,6 +97,8 @@ private:
   bool plaintextHeader_ = false;
   // From setStoreWholeNumbersAsIntegers(), applied when db_ opens
   bool storeWholeNumbersAsIntegers_ = false;
+  // From setCommitDurability(), used when db_ opens: "normal", "full", or empty for the default
+  std::string commitDurability_;
   std::function<void()> memoryWarningCallback_;
 };
 

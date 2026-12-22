@@ -1,7 +1,7 @@
 ---
 title: Performance
 hide_title: true
-description: "Build a fast NitromelonDB app: observing, lists, writes, batching, indexes, setup and sync patterns, and storing whole numbers as integers (opt-in)."
+description: "Build a fast NitromelonDB app: observing, lists, writes, batching, indexes, setup and sync patterns, storing whole numbers as integers (opt-in), and how durably commits are written."
 ---
 
 # Performance
@@ -169,3 +169,40 @@ const [row] = await database
   .unsafeFetchRaw()
 // Option on, conversion finished: wholeNumbersAsReal is 0
 ```
+
+## Commit durability (opt-in)
+
+```js
+const adapter = new SQLiteAdapter({
+  schema,
+  commitDurability: 'full', // or 'normal'; leave it out to keep the platform's default
+})
+```
+
+When a write returns, its transaction is committed. `commitDurability` decides whether it is also on the storage itself, so that a **power loss or an OS crash** (a kernel panic, a phone that shuts down with an empty battery) can't undo it. An app crash or a killed app never loses a committed write, whatever you choose: the data is already in the operating system's hands.
+
+| `commitDurability` | SQLite settings                                                             | After a power loss or OS crash                                                                | Write cost                                            |
+| ------------------ | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `'full'`           | `synchronous = FULL`, plus `fullfsync = on` on iOS and macOS                | Every write that returned is kept                                                             | Each write transaction waits for the storage to flush |
+| `'normal'`         | `synchronous = NORMAL`                                                      | The database is never corrupted, but the last writes, ones that already returned, can be gone | Commits don't wait; the log is flushed at checkpoints |
+| left out (default) | iOS: `NORMAL`. Android: `FULL`. Windows and Node: SQLite's default (`FULL`) | As in the rows above                                                                          | Unchanged from earlier versions                       |
+
+**Why `fullfsync` on Apple platforms.** There, `fsync()` hands the data to the drive but doesn't make the drive write its own cache to permanent storage. Only `F_FULLFSYNC` does, and SQLite uses it when `fullfsync` is on. `'full'` turns it on, so a commit is on the storage when it returns. Android and Windows have no such distinction; there `'full'` is `synchronous = FULL` alone.
+
+**The cost.** `'full'` makes every write transaction wait for the storage, so it's the transactions that count, not the records: a `batch()` of 1,000 records pays it once, 1,000 separate `create()` calls pay it 1,000 times. On an Apple M5 Pro Mac (macOS, WAL, 1,000 small transactions, median of 5 runs), `'normal'` and `FULL` without `fullfsync` took 0.05–0.2 ms per transaction, and `'full'` (with `fullfsync`) 1.4–5 ms. These are desktop numbers; a phone's storage differs, so measure the writes that matter to you on the slowest device you support before turning it on.
+
+**When to choose which.**
+
+- `'full'` if a write the user saw succeed must never come back missing: a payment, a signature, a form submitted offline that the server will only see later.
+- `'normal'` when anything lost can be fetched again (a cache of server data), or for Android apps that want iOS's write speed.
+- Leave it out to keep what your app does today.
+
+It applies to every connection the adapter opens: from the first write on, after `unsafeResetDatabase()`, and after `unsafe_EncryptDB()` / `unsafe_DecryptDB()`. It isn't stored in the file, so a connection opened without the option (another adapter, an extension) uses the default.
+
+**Other platforms.**
+
+- **Node and Electron** use a rollback journal, not WAL, with SQLite's default `FULL`. With `'normal'` there, a power loss at the wrong moment can, rarely, corrupt the database (see SQLite's [`synchronous`](https://www.sqlite.org/pragma.html#pragma_synchronous)), so keep the default unless the data can be rebuilt. `fullfsync` is turned on on macOS only.
+- **Web (wa-sqlite)** ignores the option: it always commits with `synchronous = FULL`, and what reaches the disk is up to the browser's storage. `'normal'` logs a warning there.
+- **`LokiJSAdapter`** has no such option.
+- **A native build older than the option** fails to set up with `native_method_missing` (via `onSetUpError`) instead of quietly keeping the default, for example when an over-the-air JavaScript update reaches an app whose native code wasn't rebuilt. Rebuild the native app.
+- An unknown value throws when the adapter is created, in production builds too.
