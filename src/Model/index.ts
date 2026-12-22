@@ -150,15 +150,35 @@ export default class Model {
       `Cannot update a record with pending changes (${this.__debugName})`,
     )
     this.__ensureNotDisposable(`Model.prepareUpdate()`)
+
+    // If the updater throws, the record must be left as it was: nothing was saved, and a later
+    // update would otherwise write the half-made changes to disk
+    const raw = this._raw
+    const rawBefore = Object.assign({}, raw)
     this._isEditing = true
 
-    // Touch updatedAt (if available)
-    if ('updatedAt' in this) {
-      this._setRaw(columnName('updated_at'), Date.now())
-    }
+    try {
+      // Touch updatedAt (if available)
+      if ('updatedAt' in this) {
+        this._setRaw(columnName('updated_at'), Date.now())
+      }
 
-    // Perform updates
-    ensureSync(recordUpdater(this))
+      // Perform updates
+      ensureSync(recordUpdater(this))
+    } catch (error) {
+      // Restore the original object in place, since the updater can replace `_raw` and other
+      // code may hold a reference to it
+      Object.keys(raw).forEach((key) => {
+        if (!(key in rawBefore)) {
+          delete raw[key]
+        }
+      })
+      Object.assign(raw, rawBefore)
+      this._raw = raw
+      this._isEditing = false
+      this._preparedState = null
+      throw error
+    }
     this._isEditing = false
     this._preparedState = 'update'
 
