@@ -5,11 +5,13 @@ import {
   type EncryptionConfig,
   type SqliteDatabase,
 } from './encryption'
+import type { CommitDurability } from '../type'
 
 const fs = require('fs') as {
   existsSync: (path: string) => boolean
   unlinkSync: (path: string) => void
 }
+const os = require('os') as { platform: () => string }
 
 // better-sqlite3-multiple-ciphers if the app installed it (better-sqlite3 with SQLite3 Multiple
 // Ciphers inside, for the `encryption` option), else better-sqlite3
@@ -58,13 +60,18 @@ class Database {
 
   isEncrypted: boolean = false
 
+  // SQLiteAdapter's commitDurability. Unset: SQLite's default (FULL, with a rollback journal)
+  commitDurability: CommitDurability | undefined
+
   constructor(
     path: string = ':memory:',
     { passphrase = '', allowUnencrypted = false }: EncryptionConfig = {},
+    commitDurability?: CommitDurability,
   ) {
     this.path = path
     this.passphrase = passphrase
     this.allowUnencrypted = allowUnencrypted
+    this.commitDurability = commitDurability
     this.open()
   }
 
@@ -101,6 +108,16 @@ class Database {
     } catch (error) {
       this.instance.close()
       throw error
+    }
+
+    // Per connection, so on every open: also after a decrypt or a corrupt file reopens it
+    if (this.commitDurability === 'full') {
+      // F_FULLFSYNC: on macOS a plain fsync doesn't flush the drive's cache
+      this.instance.exec(
+        `pragma synchronous = FULL;${os.platform() === 'darwin' ? ' pragma fullfsync = on;' : ''}`,
+      )
+    } else if (this.commitDurability === 'normal') {
+      this.instance.exec('pragma synchronous = NORMAL;')
     }
   }
 

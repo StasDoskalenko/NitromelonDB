@@ -313,6 +313,59 @@ static void rekeysFromWal() {
     removeDatabase(path);
 }
 
+// SQLiteAdapter's commitDurability is a pair of per-connection pragmas in Database::connectionSql_.
+// A re-key in place leaves WAL and enters it again on the same connection; an explicitly set
+// `synchronous` must survive that (SQLite would otherwise switch to its WAL default). A decrypt
+// reopens the connection, which starts from the defaults: Database runs connectionSql_ again then.
+static void rekeyKeepsCommitDurability() {
+    std::string path = tempPath("durability");
+    sqlite3 *db = rawOpen(path);
+    CHECK(exec(db, "pragma journal_mode = wal; pragma synchronous = FULL; pragma fullfsync = on;") == SQLITE_OK);
+    CHECK(exec(db, "create table t (v); insert into t values ('kept');") == SQLITE_OK);
+
+    CHECK(!rekey(db, path, "", "k1"));
+    CHECK(scalar(db, "pragma journal_mode") == "wal");
+    CHECK(scalar(db, "pragma synchronous") == "2");
+    CHECK(scalar(db, "pragma fullfsync") == "1");
+
+    CHECK(!rekey(db, path, "k1", "k2"));
+    CHECK(scalar(db, "pragma synchronous") == "2");
+    CHECK(scalar(db, "pragma fullfsync") == "1");
+
+    // NORMAL too: not replaced by the default of the journal mode it passes through
+    CHECK(exec(db, "pragma synchronous = NORMAL; pragma fullfsync = off;") == SQLITE_OK);
+    CHECK(!rekey(db, path, "k2", "k3"));
+    CHECK(scalar(db, "pragma synchronous") == "1");
+    CHECK(scalar(db, "pragma fullfsync") == "0");
+
+    // ...but the re-key itself, which rewrites every page under a rollback journal, runs with FULL:
+    // NORMAL there can leave a corrupt file after a power loss partway through
+    std::vector<std::string> statements;
+    sqlite3_trace_v2(
+        db, SQLITE_TRACE_STMT,
+        [](unsigned, void *context, void *, void *sql) -> int {
+            static_cast<std::vector<std::string> *>(context)->push_back(static_cast<const char *>(sql));
+            return 0;
+        },
+        &statements);
+    CHECK(!rekey(db, path, "k3", "k4"));
+    sqlite3_trace_v2(db, 0, nullptr, nullptr);
+    auto at = [&](const std::string &sql) {
+        return std::find(statements.begin(), statements.end(), sql) - statements.begin();
+    };
+    CHECK(at("pragma journal_mode = delete") < at("pragma synchronous = FULL"));
+    CHECK(at("pragma synchronous = FULL") < at("pragma journal_mode = wal"));
+    CHECK(at("pragma journal_mode = wal") < static_cast<long>(statements.size()));
+    CHECK(scalar(db, "pragma synchronous") == "1");
+
+    CHECK(exec(db, "pragma synchronous = FULL; pragma fullfsync = on;") == SQLITE_OK);
+    CHECK(rekey(db, path, "k4", ""));
+    CHECK(db != nullptr);
+    CHECK(scalar(db, "pragma fullfsync") == "0");
+    sqlite3_close(db);
+    removeDatabase(path);
+}
+
 // What Database::unsafeResetDatabase does (apps call it on logout): reset in place on the open,
 // keyed connection, then recreate the schema. The file must stay encrypted with the same key: a
 // reset that came back as plain SQLite while the app still thinks it's encrypted would be silent
@@ -947,6 +1000,7 @@ int main() {
     inMemoryDatabasesCantBeEncrypted();
     plaintextDatabaseNeedsOptIn();
     rekeysFromWal();
+    rekeyKeepsCommitDurability();
     reportsProgress();
     plaintextHeaderLayout();
     changesLayout();

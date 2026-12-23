@@ -63,6 +63,9 @@ export type EncryptionErrorCode =
 
 export type DatabaseEncryptionState = 'encrypted' | 'unencrypted' | 'missing'
 
+// SQLiteAdapter's `commitDurability` option. See docs/Advanced/Performance
+export type CommitDurability = 'normal' | 'full'
+
 export type SQLiteAdapterOptions = {
   dbName?: string | undefined
   schema: AppSchema
@@ -89,6 +92,18 @@ export type SQLiteAdapterOptions = {
   // Q.unsafeSqlExpr, unsafeExecute) doesn't do arithmetic or text operations on number columns;
   // development builds warn about raw SQL that might. See docs/Advanced/Performance.
   storeWholeNumbersAsIntegers?: boolean | undefined
+  // (iOS, Android, Windows, Node) How hard each commit is pushed to disk. Unset keeps the platform's
+  // default: NORMAL on iOS, FULL on Android, SQLite's default elsewhere.
+  // 'full': SQLite `synchronous = FULL`, plus `fullfsync = on` on Apple platforms (F_FULLFSYNC, a
+  //   flush of the drive's own cache; plain fsync doesn't do that there). A commit that returned
+  //   survives a power loss or OS crash. Each write transaction waits for a flush, so writes are
+  //   slower.
+  // 'normal': `synchronous = NORMAL`. In WAL mode (iOS, Android, Windows) the database can't be
+  //   corrupted, but a power loss or OS crash can undo the last commits, ones that already
+  //   returned. An app crash loses nothing either way.
+  // Ignored on the web (wa-sqlite always uses FULL with a rollback journal). Rejected if the native
+  // build is older than the option (`native_method_missing`). See docs/Advanced/Performance.
+  commitDurability?: CommitDurability | undefined
   // Deprecated: Android NativeModule-only. Ignored; SQLite no longer uses NativeModules.
   experimentalUnsafeNativeReuse?: boolean | undefined
   // Browser-only wa-sqlite configuration. Expo Metro uses the packaged worker and
@@ -136,6 +151,8 @@ export type SqliteDispatcherOptions = {
   allowUnencrypted?: boolean | undefined
   plaintextHeader?: boolean | undefined
   storeWholeNumbersAsIntegers: boolean
+  // Unset: the platform's default
+  commitDurability?: CommitDurability | undefined
   experimentalUnsafeNativeReuse: boolean
   web?: SQLiteWebOptions | undefined
 }

@@ -373,6 +373,8 @@ assumption that an adapter initialized during server rendering has an open brows
   browser eviction policies. Strict IndexedDB durability is not the same as a server backup.
 - `BroadcastChannel`, IndexedDB, Web Workers, WebAssembly, and the Web Locks API are required.
 - WAL and `usesExclusiveLocking` are unsupported by this multi-connection design.
+- `commitDurability` is ignored: wa-sqlite always commits with `synchronous = FULL` and a rollback
+  journal (`'normal'` logs a warning). What reaches the disk is up to the browser's storage.
 - Cross-tab cache invalidation does not automatically notify NitromelonDB observable queries.
 - A worker crash rejects in-flight operations. Recreate the affected adapter/database instance
   before retrying application work.

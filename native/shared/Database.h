@@ -70,8 +70,10 @@ public:
     // `passphrase` empty: not encrypted. Throws encryption::EncryptionError (see SqliteEncryption.h)
     // when the database can't be opened with it; the file is never changed then.
     // `plaintextHeader`: see SqliteDb.
+    // `commitDurability`: SQLiteAdapter's option, "normal" or "full"; empty keeps the platform's
+    // default. Throws std::invalid_argument for anything else.
     Database(jsi::Runtime *runtime, std::string path, bool usesExclusiveLocking, const std::string &passphrase = "",
-             bool allowUnencrypted = false, bool plaintextHeader = false);
+             bool allowUnencrypted = false, bool plaintextHeader = false, const std::string &commitDurability = "");
     ~Database();
     void destroy();
     // Releases as much of SQLite's own internal heap memory as possible for this

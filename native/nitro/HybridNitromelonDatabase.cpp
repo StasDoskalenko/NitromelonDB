@@ -262,6 +262,7 @@ void HybridNitromelonDatabase::loadHybridMethods() {
     prototype.registerRawHybridMethod("batchJSI", 1, &HybridNitromelonDatabase::batchJSI);
     prototype.registerRawHybridMethod("setStoreWholeNumbersAsIntegers", 1,
                                       &HybridNitromelonDatabase::setStoreWholeNumbersAsIntegers);
+    prototype.registerRawHybridMethod("setCommitDurability", 1, &HybridNitromelonDatabase::setCommitDurability);
   });
 }
 
@@ -331,6 +332,24 @@ jsi::Value HybridNitromelonDatabase::setStoreWholeNumbersAsIntegers(jsi::Runtime
   return jsi::Value::undefined();
 }
 
+// SQLiteAdapter's commitDurability. JS calls it right after createAdapter: the pragmas are part of
+// the connection's set-up (Database::connectionSql_), so they must be known before it opens.
+jsi::Value HybridNitromelonDatabase::setCommitDurability(jsi::Runtime& runtime, const jsi::Value&,
+                                                         const jsi::Value* args, size_t count) {
+  if (count != 1 || !args[0].isString()) {
+    throw jsi::JSError(runtime, "setCommitDurability(mode) expects 1 string argument");
+  }
+  auto mode = args[0].getString(runtime).utf8(runtime);
+  if (mode != "normal" && mode != "full") {
+    throw jsi::JSError(runtime, "setCommitDurability(mode): mode must be \"normal\" or \"full\", not \"" + mode + "\"");
+  }
+  if (db_) {
+    throw jsi::JSError(runtime, "setCommitDurability() must be called before the database is opened (before any other call)");
+  }
+  commitDurability_ = mode;
+  return jsi::Value::undefined();
+}
+
 // Reads the encoded batch (see encodeBatch: [cacheBehavior, table | null, sql, argBatches][]) straight
 // from the JS arrays. The alternatives both cost more on Hermes: batchJSON needs a JSON.stringify of
 // the whole batch on the JS thread, and those large one-off strings fragment Hermes' old generation
@@ -385,7 +404,7 @@ HybridNitromelonDatabase::HybridNitromelonDatabase(std::string dbName, bool uses
     // Throws if it can't be opened with passphrase_ (wrong key, ...). db_ stays empty then, so the
     // next call tries again and gets the same error: nothing works on a database that didn't open.
     auto opened = std::make_shared<::watermelondb::Database>(nullptr, dbName_, usesExclusiveLocking_, passphrase_,
-                                                             allowUnencrypted_, plaintextHeader_);
+                                                             allowUnencrypted_, plaintextHeader_, commitDurability_);
     {
       // The memory alert below reads db_ from another thread (see dbMutex_)
       std::lock_guard<std::mutex> lock(dbMutex_);

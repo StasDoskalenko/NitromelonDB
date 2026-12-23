@@ -35,6 +35,17 @@ function nitroSyncSchema(schema: unknown): { tables: Record<string, SchemaTable>
   return { tables }
 }
 
+// The JS bundle is newer than the native app it runs in
+function nativeMethodMissingError(methodName: string, db: object, prefix: string = ''): Error {
+  const missing = new Error(
+    `${prefix}NitromelonDB: the native build has no method ${methodName}. The JS bundle is newer than the native app (for example an over-the-air JS update, or a native rebuild that was skipped). Rebuild and reinstall the native app. Resetting the database will not fix this. Native methods present: ${Object.keys(
+      db,
+    ).join(',')}`,
+  ) as Error & { code: string }
+  missing.code = 'native_method_missing'
+  return missing
+}
+
 let cachedNitromelon: Nitromelon | null | undefined
 
 function nitromelonOrNull(): Nitromelon | null {
@@ -67,11 +78,16 @@ class SqliteSyncDispatcher implements SqliteDispatcher {
   _unsafeErrorListener: (error: Error) => void
   _isClosed: boolean = false
 
+  // Fails every call (initialize first, so it's a set-up error) when the native build can't honor
+  // an option it was given
+  _unsupportedOptionError: Error | null = null
+
   constructor(
     dbName: string,
     {
       usesExclusiveLocking,
       storeWholeNumbersAsIntegers,
+      commitDurability,
       passphrase = '',
       allowUnencrypted = false,
       plaintextHeader = false,
@@ -101,12 +117,32 @@ class SqliteSyncDispatcher implements SqliteDispatcher {
         this._db as NitromelonDatabase | NativeDatabase as NativeDatabase
       ).setStoreWholeNumbersAsIntegers?.(true)
     }
+    // Before the connection opens: it's part of the connection's set-up. Never ignored on a native
+    // build older than the option, which would keep the platform's default without saying so
+    if (commitDurability) {
+      const { setCommitDurability } = this._db as
+        NitromelonDatabase | NativeDatabase as NativeDatabase
+      if (typeof setCommitDurability === 'function') {
+        setCommitDurability.call(this._db, commitDurability)
+      } else {
+        this._unsupportedOptionError = nativeMethodMissingError(
+          'setCommitDurability',
+          this._db,
+          'SQLiteAdapter commitDurability needs a newer native build. ',
+        )
+      }
+    }
     ;(this._db as NitromelonDatabase).onMemoryWarning(() => _triggerOnLowMemory())
   }
 
   call<T>(name: SqliteDispatcherMethod, _args: unknown[], callback: ResultCallback<T>): void {
     let methodName: string = name
     let args = _args
+
+    if (this._unsupportedOptionError && name !== 'unsafeCloseConnection') {
+      callback({ error: this._unsupportedOptionError })
+      return
+    }
 
     if (this._isClosed) {
       // As on Node, closing again does nothing. Every other call fails: the native object can't
@@ -159,13 +195,7 @@ class SqliteSyncDispatcher implements SqliteDispatcher {
     try {
       const method = (this._db as NativeDatabase)[methodName]
       if (!method) {
-        const missing = new Error(
-          `NitromelonDB: the native build has no method ${methodName}. The JS bundle is newer than the native app (for example an over-the-air JS update, or a native rebuild that was skipped). Rebuild and reinstall the native app. Resetting the database will not fix this. Native methods present: ${Object.keys(
-            this._db,
-          ).join(',')}`,
-        ) as Error & { code: string }
-        missing.code = 'native_method_missing'
-        throw missing
+        throw nativeMethodMissingError(methodName, this._db)
       }
       // Nitro HybridObject methods read NativeState from `this`.
       let result = method.apply(this._db, args)

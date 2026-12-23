@@ -1,6 +1,7 @@
 jest.mock('../sqlite-wasm/wa-sqlite-async.wasm', () => '/assets/wa-sqlite-async.wasm')
 
 import { getDatabaseEncryptionState, getDispatcherType, makeDispatcher } from './index.web'
+import { logger } from '../../../utils/common'
 
 describe('wa-sqlite web dispatcher', () => {
   afterEach(() => {
@@ -39,6 +40,21 @@ describe('wa-sqlite web dispatcher', () => {
         experimentalUnsafeNativeReuse: false,
       }),
     ).toThrow('usesExclusiveLocking is not supported')
+  })
+
+  it("says that commitDurability: 'normal' is ignored (web always commits with FULL)", () => {
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {})
+    try {
+      const base = { usesExclusiveLocking: false, experimentalUnsafeNativeReuse: false }
+      makeDispatcher('wa-sqlite', 1, 'test', { ...base, commitDurability: 'full' })
+      makeDispatcher('wa-sqlite', 1, 'test', base)
+      expect(warn).not.toHaveBeenCalled()
+      makeDispatcher('wa-sqlite', 1, 'test', { ...base, commitDurability: 'normal' })
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls[0][0]).toContain("commitDurability: 'normal' is ignored on web")
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it('fails browser initialization clearly when workers are unavailable', () => {

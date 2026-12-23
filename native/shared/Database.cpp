@@ -9,8 +9,12 @@ using platform::consoleError;
 using platform::consoleLog;
 
 Database::Database(jsi::Runtime *runtime, std::string path, bool usesExclusiveLocking, const std::string &passphrase,
-                   bool allowUnencrypted, bool plaintextHeader)
+                   bool allowUnencrypted, bool plaintextHeader, const std::string &commitDurability)
     : mutex_(), runtime_(runtime) {
+    // Before the file is opened: a bad value must not leave a connection behind
+    if (!commitDurability.empty() && commitDurability != "normal" && commitDurability != "full") {
+        throw std::invalid_argument("commitDurability must be \"normal\" or \"full\", not \"" + commitDurability + "\"");
+    }
     // Keyed (if at all) before anything below touches the file
     db_ = std::make_unique<SqliteDb>(path, passphrase, allowUnencrypted, plaintextHeader);
 
@@ -43,12 +47,27 @@ Database::Database(jsi::Runtime *runtime, std::string path, bool usesExclusiveLo
     // set timeout before SQLITE_BUSY error is returned
     initSql += "pragma busy_timeout = 5000;";
 
-    #ifdef ANDROID
-    // NOTE: This was added in an attempt to fix mysterious `database disk image is malformed` issue when using
-    // headless JS services
-    // NOTE: This slows things down
-    initSql += "pragma synchronous = FULL;";
-    #endif
+    // SQLiteAdapter's commitDurability. Part of connectionSql_, so it holds from the first write and
+    // again whenever the connection is reopened (a decrypt). Set explicitly, so leaving and
+    // re-entering WAL during a re-key doesn't change it either.
+    if (commitDurability == "full") {
+        initSql += "pragma synchronous = FULL;";
+        #if defined(__APPLE__)
+        // On Apple platforms fsync() leaves the data in the drive's cache; F_FULLFSYNC flushes it
+        initSql += "pragma fullfsync = on;";
+        #endif
+    } else if (commitDurability == "normal") {
+        initSql += "pragma synchronous = NORMAL;";
+    } else {
+        // The default, unchanged: Apple's SQLite (and our build of it for encryption) uses NORMAL
+        // in WAL mode (see NitromelonSqliteConfig.h)
+        #ifdef ANDROID
+        // NOTE: This was added in an attempt to fix mysterious `database disk image is malformed` issue when using
+        // headless JS services
+        // NOTE: This slows things down
+        initSql += "pragma synchronous = FULL;";
+        #endif
+    }
     if (usesExclusiveLocking) {
         // this seems to fix the headless JS service issue but breaks if you have multiple readers
         initSql += "pragma locking_mode = EXCLUSIVE;";

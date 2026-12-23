@@ -1,6 +1,11 @@
 import DatabaseDriver from './DatabaseDriver'
 import { EncryptionError, filePath, type EncryptionConfig } from './encryption'
-import type { InitializeStatus, NativeBridgeBatchOperation, SQLiteArg } from '../type'
+import type {
+  CommitDurability,
+  InitializeStatus,
+  NativeBridgeBatchOperation,
+  SQLiteArg,
+} from '../type'
 
 type Connection = {
   driver: DatabaseDriver
@@ -37,8 +42,19 @@ class DatabaseBridge {
     }
   }
 
+  // commitDurability of adapters created with it
+  commitDurability: Map<number, CommitDurability> = new Map()
+
+  setCommitDurability(tag: number, commitDurability: CommitDurability | undefined): void {
+    if (commitDurability) {
+      this.commitDurability.set(tag, commitDurability)
+    } else {
+      this.commitDurability.delete(tag)
+    }
+  }
+
   newDriver(tag: number): DatabaseDriver {
-    return new DatabaseDriver(this.encryption.get(tag))
+    return new DatabaseDriver(this.encryption.get(tag), this.commitDurability.get(tag))
   }
 
   setStoreWholeNumbersAsIntegers(tag: number, enabled: boolean): void {
