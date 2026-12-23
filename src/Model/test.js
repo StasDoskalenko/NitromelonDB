@@ -497,6 +497,211 @@ describe('Safety features', () => {
   })
 })
 
+describe('Updater that throws', () => {
+  const rawFromDisk = async (comments) => {
+    const [raw] = await comments.query().unsafeFetchRaw()
+    return raw
+  }
+  const prepareSyncedComment = async () => {
+    const { db } = mockDatabase()
+    const comments = db.get('mock_comments')
+    const comment = await db.write(async () => {
+      const record = comments.prepareCreateFromDirtyRaw({
+        id: 'c1',
+        body: 'saved',
+        task_id: 't1',
+        created_at: 1000,
+        updated_at: 1000,
+        _status: 'synced',
+        _changed: '',
+      })
+      await db.batch(record)
+      return record
+    })
+    return { db, comments, comment }
+  }
+  const expectUnchanged = async (comments, comment, raw) => {
+    expect(comment._raw).toBe(raw)
+    expect(comment._raw).toEqual({
+      id: 'c1',
+      body: 'saved',
+      task_id: 't1',
+      created_at: 1000,
+      updated_at: 1000,
+      _status: 'synced',
+      _changed: '',
+    })
+    expect(comment.body).toBe('saved')
+    expect(+comment.updatedAt).toBe(1000)
+    expect(comment._isEditing).toBe(false)
+    expect(comment._preparedState).toBe(null)
+    expect(await rawFromDisk(comments)).toMatchObject(comment._raw)
+    // not editable outside of a writer
+    expect(() => {
+      comment.body = 'outside'
+    }).toThrow('outside of create/update')
+    expect(comment.body).toBe('saved')
+  }
+
+  it('leaves the record as it was and rethrows the original error', async () => {
+    const { db, comments, comment } = await prepareSyncedComment()
+    const raw = comment._raw
+    const error = new Error('updater failed')
+    await db.write(async () => {
+      let thrown
+      try {
+        comment.prepareUpdate((record) => {
+          record.body = 'half-made'
+          throw error
+        })
+      } catch (e) {
+        thrown = e
+      }
+      expect(thrown).toBe(error)
+    })
+    await expectUnchanged(comments, comment, raw)
+  })
+  it('leaves the record as it was when update() rejects because of the updater', async () => {
+    const { db, comments, comment } = await prepareSyncedComment()
+    const raw = comment._raw
+    await db.write(async () => {
+      await expectToRejectWithMessage(
+        comment.update((record) => {
+          record.body = 'half-made'
+          throw new Error('updater failed')
+        }),
+        'updater failed',
+      )
+    })
+    await expectUnchanged(comments, comment, raw)
+  })
+  it('leaves the record as it was when the updater is async', async () => {
+    const { db, comments, comment } = await prepareSyncedComment()
+    const raw = comment._raw
+    await db.write(async () => {
+      expect(() =>
+        comment.prepareUpdate(async (record) => {
+          record.body = 'half-made'
+        }),
+      ).toThrow('Passed function should be synchronous')
+    })
+    await expectUnchanged(comments, comment, raw)
+  })
+  it('restores the original raw object if the updater replaced it', async () => {
+    const { db, comments, comment } = await prepareSyncedComment()
+    const raw = comment._raw
+    await db.write(async () => {
+      expect(() =>
+        comment.prepareUpdate((record) => {
+          record.body = 'half-made'
+          record._raw = { ...record._raw, body: 'replaced' }
+          throw new Error('updater failed')
+        }),
+      ).toThrow('updater failed')
+    })
+    await expectUnchanged(comments, comment, raw)
+  })
+  it('does not undo changes if the updater already sent the record to a batch', async () => {
+    const batchInUpdater = async (nested) => {
+      const { db, comments, comment } = await prepareSyncedComment()
+      let batched
+      await db.write(async () => {
+        expect(() =>
+          comment.prepareUpdate((record) => {
+            record.body = 'half-made'
+            batched = nested(record)
+            throw new Error('updater failed')
+          }),
+        ).toThrow('updater failed')
+        await batched
+      })
+      expect(comment._isEditing).toBe(false)
+      expect(comment._preparedState).toBe(null)
+      expect(() => {
+        comment.body = 'outside'
+      }).toThrow('outside of create/update')
+      // queries skip deleted records, and find() returns only the ID of a cached record
+      const onDisk = (await rawFromDisk(comments)) || (await db.adapter.find('mock_comments', 'c1'))
+      return { comment, onDisk }
+    }
+
+    const deleted = await batchInUpdater((record) => record.markAsDeleted())
+    expect(deleted.onDisk._status).toBe('deleted')
+    expect(deleted.comment._raw._status).toBe('deleted')
+
+    const destroyed = await batchInUpdater((record) => record.destroyPermanently())
+    expect(destroyed.onDisk).toBe(null)
+    expect(destroyed.comment._raw._status).toBe('deleted')
+
+    const updated = await batchInUpdater((record) => record.update())
+    expect(updated.onDisk.body).toBe('half-made')
+    expect(updated.onDisk).toMatchObject(updated.comment._raw)
+
+    const updatedTwice = await batchInUpdater((record) =>
+      Promise.all([record.update(), record.update()]),
+    )
+    expect(updatedTwice.onDisk.body).toBe('half-made')
+    expect(updatedTwice.onDisk).toMatchObject(updatedTwice.comment._raw)
+  })
+  it('keeps a change prepared by the updater pending, so it can still be batched', async () => {
+    const { db, comment } = await prepareSyncedComment()
+    await db.write(async () => {
+      expect(() =>
+        comment.prepareUpdate((record) => {
+          record.prepareMarkAsDeleted()
+          throw new Error('updater failed')
+        }),
+      ).toThrow('updater failed')
+      expect(comment._isEditing).toBe(false)
+      expect(comment._preparedState).toBe('markAsDeleted')
+      expect(comment._raw._status).toBe('deleted')
+      await db.batch(comment)
+    })
+    expect((await db.adapter.find('mock_comments', 'c1'))._status).toBe('deleted')
+  })
+  it('lets an outer updater continue after it catches a failed nested update', async () => {
+    const { db, comments, comment } = await prepareSyncedComment()
+    await db.write(async () => {
+      await comment.update((record) => {
+        record._setRaw('task_id', 't2')
+        expect(() =>
+          record.prepareUpdate(() => {
+            record.body = 'half-made'
+            throw new Error('nested failed')
+          }),
+        ).toThrow('nested failed')
+        expect(record.body).toBe('saved')
+        record.body = 'outer'
+      })
+    })
+    expect(comment._isEditing).toBe(false)
+    const raw = await rawFromDisk(comments)
+    expect(raw).toMatchObject({ body: 'outer', task_id: 't2', _status: 'updated' })
+    expect(raw).toMatchObject(comment._raw)
+  })
+  it('a later update saves only its own changes', async () => {
+    const { db, comments, comment } = await prepareSyncedComment()
+    await db.write(async () => {
+      expect(() =>
+        comment.prepareUpdate((record) => {
+          record.body = 'half-made'
+          throw new Error('updater failed')
+        }),
+      ).toThrow('updater failed')
+      await comment.update((record) => {
+        record._setRaw('task_id', 't2')
+      })
+    })
+    const raw = await rawFromDisk(comments)
+    expect(raw.body).toBe('saved')
+    expect(raw.task_id).toBe('t2')
+    expect(raw._status).toBe('updated')
+    expect(raw._changed).toBe('updated_at,task_id')
+    expect(raw.updated_at).toBeGreaterThan(1000)
+    expect(raw).toMatchObject(comment._raw)
+  })
+})
+
 describe('Automatic created_at/updated_at', () => {
   it('_prepareCreate: sets created_at on create if model defines it', () => {
     const db = makeDatabase()

@@ -101,6 +101,8 @@ await somePost.update(post => {
 
 Like creating, updating takes a builder function, where you can use field setters.
 
+If the builder function throws, the error is passed on and the record is left as it was: nothing is saved, and the changes made before the throw are undone. (The exception is a builder function that itself updates or deletes the same record, e.g. by calling `post.markAsDeleted()`: those changes are not undone.)
+
 **Note:** Always `await` the Promise returned by `update` before you access the modified record.
 
 ### Delete a record

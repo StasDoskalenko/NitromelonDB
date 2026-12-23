@@ -74,6 +74,10 @@ export default class Model {
 
   _preparedState: null | 'create' | 'update' | 'markAsDeleted' | 'destroyPermanently' = null
 
+  // How many times this record was prepared to be updated or deleted. Unlike `_preparedState`, this
+  // isn't reset by `database.batch()`
+  _prepareCount: number = 0
+
   __changes: BehaviorSubject<Model> | null = null
 
   _getChanges(): BehaviorSubject<Model> {
@@ -150,17 +154,44 @@ export default class Model {
       `Cannot update a record with pending changes (${this.__debugName})`,
     )
     this.__ensureNotDisposable(`Model.prepareUpdate()`)
+
+    // If the updater throws, the record must be left as it was: nothing was saved, and a later
+    // update would otherwise write the half-made changes to disk
+    const raw = this._raw
+    const rawBefore = Object.assign({}, raw)
+    const prepareCountBefore = this._prepareCount
+    const wasEditing = this._isEditing
     this._isEditing = true
 
-    // Touch updatedAt (if available)
-    if ('updatedAt' in this) {
-      this._setRaw(columnName('updated_at'), Date.now())
-    }
+    try {
+      // Touch updatedAt (if available)
+      if ('updatedAt' in this) {
+        this._setRaw(columnName('updated_at'), Date.now())
+      }
 
-    // Perform updates
-    ensureSync(recordUpdater(this))
+      // Perform updates
+      ensureSync(recordUpdater(this))
+    } catch (error) {
+      // If the updater itself prepared this record (e.g. called `record.markAsDeleted()`), its
+      // changes may already be on their way to disk, so undoing them here would be wrong
+      if (this._prepareCount === prepareCountBefore) {
+        // Restore the original object in place, since the updater can replace `_raw` and other
+        // code may hold a reference to it
+        Object.keys(raw).forEach((key) => {
+          if (!(key in rawBefore)) {
+            delete raw[key]
+          }
+        })
+        Object.assign(raw, rawBefore)
+        this._raw = raw
+      }
+      // An outer updater of this record may still be running, if it catches this error
+      this._isEditing = wasEditing
+      throw error
+    }
     this._isEditing = false
     this._preparedState = 'update'
+    this._prepareCount += 1
 
     // TODO: `process.nextTick` doesn't work on React Native
     // We could polyfill with setImmediate, but it doesn't have the same effect — test and enseure
@@ -211,6 +242,7 @@ export default class Model {
     this.__ensureNotDisposable(`Model.prepareMarkAsDeleted()`)
     this._raw._status = 'deleted'
     this._preparedState = 'markAsDeleted'
+    this._prepareCount += 1
     this.__logVerbose('prepareMarkAsDeleted')
     return this
   }
@@ -246,6 +278,7 @@ export default class Model {
     this.__ensureNotDisposable(`Model.prepareDestroyPermanently()`)
     this._raw._status = 'deleted'
     this._preparedState = 'destroyPermanently'
+    this._prepareCount += 1
     this.__logVerbose('prepareDestroyPermanently')
     return this
   }
