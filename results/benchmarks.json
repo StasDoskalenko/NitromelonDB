@@ -12927,5 +12927,26 @@
         "stress": 5
       }
     }
+  },
+  {
+    "sha": "abeeb02116ae4504eb1da9f75d110db61786bbae",
+    "date": "2026-12-23T08:30:22.200Z",
+    "prNumber": 317,
+    "subject": "chore: release v0.33.0-beta.3 (#317)",
+    "android": {
+      "iterationCount": 5,
+      "score": 94,
+      "cpu": 29.4,
+      "ram": 179,
+      "fps": 53.3
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 94,
+      "cpu": 31.1,
+      "ram": 178,
+      "fps": 52.9
+    }
   }
 ]
