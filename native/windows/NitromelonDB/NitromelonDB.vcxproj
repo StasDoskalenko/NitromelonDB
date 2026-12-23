@@ -130,7 +130,7 @@
       </AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>shell32.lib;user32.lib;windowsapp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>bcrypt.lib;shell32.lib;user32.lib;windowsapp.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <SubSystem>Console</SubSystem>
       <GenerateWindowsMetadata>true</GenerateWindowsMetadata>
       <ModuleDefinitionFile>NitromelonDB.def</ModuleDefinitionFile>
@@ -187,6 +187,7 @@
     <ClCompile Include="$(NitromelonNativeDir)shared\Database-query.cpp" />
     <ClCompile Include="$(NitromelonNativeDir)shared\Database-sqlite.cpp" />
     <ClCompile Include="$(NitromelonNativeDir)shared\Database-turboSync.cpp" />
+    <ClCompile Include="$(NitromelonNativeDir)shared\RandomIds.cpp" />
     <ClCompile Include="$(NitromelonNativeDir)shared\Sqlite.cpp" />
     <ClCompile Include="$(NitromelonNativeDir)shared\SqliteEncryption.cpp" />
     <ClCompile Include="$(NitromelonNativeDir)shared\NitromelonSqlite.c">
