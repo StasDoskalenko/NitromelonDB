@@ -3,6 +3,7 @@
 #include <string>
 #include "NitromelonSqlite.h"
 #include "SqliteEncryption.h"
+#include "SqliteError.h"
 
 namespace watermelondb {
 

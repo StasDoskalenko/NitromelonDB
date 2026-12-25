@@ -34,14 +34,6 @@ using SqliteFindResult = std::variant<std::nullptr_t, std::string, SqliteRow>;
 using SqliteQueryRecord = std::variant<std::string, SqliteRow>;
 using SqliteQueryAsArrayItem = std::variant<std::string, std::vector<SqliteValue>>;
 
-// A SQLite call failed. `code` is sqlite3_extended_errcode() when it failed, so a caller can tell a
-// full disk or a lock from a bug (see HybridNitromelonDatabase::setUpWithSchema).
-class SqliteError : public std::runtime_error {
-public:
-    SqliteError(const std::string &message, int code) : std::runtime_error(message), code(code) {}
-    const int code;
-};
-
 enum class SyncColumnType { String, Number, Boolean };
 struct SyncColumn {
     int index;

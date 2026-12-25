@@ -1,4 +1,5 @@
 import { testSchema } from '../helpers'
+import { toPromise } from '../../../utils/fp/Result'
 import SQLiteAdapter from '../../sqlite/index'
 import DatabaseAdapterCompat from '../../compat'
 
@@ -74,6 +75,35 @@ function nodeDatabaseBridge() {
   // eslint-disable-next-line no-eval
   const module = eval('require')('../../sqlite/sqlite-node/DatabaseBridge')
   return module.default || module
+}
+
+/**
+ * Run SQL on this adapter's own connection, outside any transaction the adapter starts (a pragma,
+ * or a `begin` that keeps a lock). On device that's unsafeExecute's sqlString; Node has no sqlString,
+ * so it uses the connection's better-sqlite3 handle.
+ */
+export async function execOnConnection(underlying, platform, sql) {
+  if (platform === 'node') {
+    nodeDatabaseBridge().connections[underlying._tag].driver.database.instance.exec(sql)
+    return
+  }
+  await toPromise((callback) => underlying.unsafeExecute({ sqlString: sql }, callback))
+}
+
+/**
+ * A database name SQLite can't open (SQLITE_CANTOPEN). On device that's `/`, a directory. On Node
+ * it's a file inside a regular file, which fails on every OS (`/.db`, what the driver makes of `/`,
+ * is writable on some machines). `remove()` deletes what it made.
+ */
+export function unopenableDbName(platform) {
+  if (platform !== 'node') {
+    return { dbName: '/', remove: () => {} }
+  }
+  const fs = nodeFs()
+  const parent = `.tmp/test-sqlite-file-${Math.random().toString(36).slice(2, 10)}`
+  fs.mkdirSync('.tmp', { recursive: true })
+  fs.writeFileSync(parent, 'not a directory')
+  return { dbName: `${parent}/test.db`, remove: () => fs.rmSync(parent, { force: true }) }
 }
 
 /**

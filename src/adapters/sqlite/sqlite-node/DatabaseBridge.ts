@@ -20,6 +20,44 @@ function asTaggedError(error: unknown): TaggedError | null {
   return null
 }
 
+// The calls that native rejects with a code (rethrowWithErrorCode in
+// native/nitro/HybridNitromelonDatabase.cpp): opening, setting up, migrating, resetting and writing
+const SET_UP_CALLS = new Set([
+  'initialize',
+  'setUpWithSchema',
+  'setUpWithMigrations',
+  'unsafeResetDatabase',
+])
+const WRITE_CALLS = new Set(['batch', 'destroyMatching'])
+
+const ERROR_CODES: { [sqliteCode: string]: string | undefined } = {
+  SQLITE_FULL: 'database_full',
+  SQLITE_BUSY: 'database_busy',
+  SQLITE_IOERR: 'database_io',
+  SQLITE_CORRUPT: 'database_corrupt',
+  SQLITE_NOTADB: 'database_corrupt',
+}
+
+// better-sqlite3 puts SQLite's own code on error.code (`SQLITE_FULL`, `SQLITE_IOERR_WRITE`, ...).
+// Use native's names instead, and keep SQLite's code on error.sqliteCode. A write that breaks a
+// constraint isn't a fault of the database (the data broke a rule), so it has no code, as on native.
+// In a set-up or migration it's a broken set-up: database_error
+export function withErrorCode(error: Error, isWrite: boolean = false): Error {
+  const coded = error as Error & { code?: unknown; sqliteCode?: string }
+  const { code } = coded
+  if (typeof code !== 'string' || !code.startsWith('SQLITE_')) {
+    return error
+  }
+  const primaryCode = code.split('_', 2).join('_')
+  coded.sqliteCode = code
+  if (isWrite && primaryCode === 'SQLITE_CONSTRAINT') {
+    delete coded.code
+  } else {
+    coded.code = ERROR_CODES[primaryCode] ?? 'database_error'
+  }
+  return error
+}
+
 class DatabaseBridge {
   connections: { [key: number]: Connection } = {}
 
@@ -392,6 +430,9 @@ class DatabaseBridge {
     functionName: string,
   ): void {
     if (reject) {
+      if (SET_UP_CALLS.has(functionName) || WRITE_CALLS.has(functionName)) {
+        withErrorCode(error, WRITE_CALLS.has(functionName))
+      }
       reject(`db.${functionName}.error`, error.message, error)
     } else {
       throw new Error(`db.${functionName} missing reject (${error.message})`)
