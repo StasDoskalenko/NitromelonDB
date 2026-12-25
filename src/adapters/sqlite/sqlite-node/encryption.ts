@@ -355,7 +355,11 @@ export class NodeEncryption {
             : "The passphrase is wrong, or the file isn't a database encrypted by NitromelonDB or SQLCipher 4. NitromelonDB didn't change the file.",
         )
       }
-      throw new Error(`Couldn't read the encrypted database: ${errorMessage(error)}`)
+      // Keeps SQLite's code (SQLITE_BUSY, ...), which DatabaseBridge turns into error.code
+      throw Object.assign(
+        new Error(`Couldn't read the encrypted database: ${errorMessage(error)}`),
+        { code: errorCode(error) },
+      )
     }
     db.exec(KEYED_SQL)
     return true

@@ -355,4 +355,25 @@ export function failedSetUpTests(it) {
       remove()
     }
   })
+
+  it('a database in a folder that does not exist rejects with database_error', async (_adapter, AdapterClass, _extra, platform) => {
+    if (!hasCodes(platform)) return
+
+    const setUpErrors = []
+    const underlying = new SQLiteAdapter({
+      dbName: '/nitromelon-no-such-folder/test.db',
+      schema: testSchema,
+      onSetUpError: (e) => setUpErrors.push(e),
+    })
+    try {
+      const error = await rejection(underlying.initializingPromise)
+      expectCode(error, platform, 'database_error')
+      if (platform === 'node') {
+        expect(error.sqliteCode).toBe('SQLITE_CANTOPEN')
+      }
+      expect(setUpErrors).toEqual([error])
+    } finally {
+      await close(underlying)
+    }
+  })
 }

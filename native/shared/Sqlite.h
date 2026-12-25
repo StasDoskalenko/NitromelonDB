@@ -1,19 +1,11 @@
 #pragma once
 
-#include <stdexcept>
 #include <string>
 #include "NitromelonSqlite.h"
 #include "SqliteEncryption.h"
+#include "SqliteError.h"
 
 namespace watermelondb {
-
-// A SQLite call failed. `code` is sqlite3_extended_errcode() when it failed, so a caller can tell a
-// full disk or a lock from a bug (see HybridNitromelonDatabase::setUpWithSchema).
-class SqliteError : public std::runtime_error {
-public:
-    SqliteError(const std::string &message, int code) : std::runtime_error(message), code(code) {}
-    const int code;
-};
 
 // A database name ("watermelon") -> the platform's path for it. Paths, `file:` URIs and ":memory:"
 // are returned as they are.
