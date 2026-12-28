@@ -91,10 +91,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"hono@npm:4.13.16":
-  version: 4.13.16
-  resolution: "hono@npm:4.13.16"
-  checksum: 10c0/8a06f1d49bb98fd38a2bc4d5c1f5410b4c5a9fbe2dff85fbad2191a1b55fde93b64b63b2deba97d3e241630aedd800c57d1f4dc539e5f93ece81809fa63cbed9
+"hono@npm:4.13.26":
+  version: 4.13.26
+  resolution: "hono@npm:4.13.26"
+  checksum: 10c0/e9487f67d6d6f38561399ada36e804f6d35855f59adbf8aebe0621834da9769768959fbcbc2b948427e07647d3f0cc5d1eb62be173c7b6ff687bc295721f007d
   languageName: node
   linkType: hard
 
@@ -113,7 +113,7 @@ __metadata:
     "@types/better-sqlite3": "npm:9.6.0"
     "@types/node": "npm:^24.0.0"
     better-sqlite3: "npm:13.0.3"
-    hono: "npm:4.13.16"
+    hono: "npm:4.13.26"
     typescript: "npm:^6.0.3"
   languageName: unknown
   linkType: soft
