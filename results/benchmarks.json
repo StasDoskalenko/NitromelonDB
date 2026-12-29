@@ -12969,5 +12969,26 @@
       "ram": 178,
       "fps": 54.5
     }
+  },
+  {
+    "sha": "80448d3f8839963eca015d09dc9b87b513e809cd",
+    "date": "2026-12-29T21:48:55.006Z",
+    "prNumber": 314,
+    "subject": "fix(sqlite): give open, migration and write errors an error.code (#314)",
+    "android": {
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 19.2,
+      "ram": 179,
+      "fps": 54.9
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 20.4,
+      "ram": 179,
+      "fps": 55.5
+    }
   }
 ]
