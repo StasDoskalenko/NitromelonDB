@@ -3,6 +3,7 @@
 import { logger, invariant, type ConnectionTag } from '../../../utils/common'
 import { _triggerOnLowMemory } from '../../../utils/common/memory'
 import type { ResultCallback } from '../../../utils/fp/Result'
+import sqliteCodeName from './sqliteCodeName'
 import type { Nitromelon, NitromelonDatabase } from '../../../nitro/Nitromelon.nitro'
 import type {
   DatabaseEncryptionState,
@@ -208,10 +209,24 @@ class SqliteSyncDispatcher implements SqliteDispatcher {
 const NATIVE_ERROR_CODE =
   /\[(encryption_unavailable|encryption_key_invalid|encryption_key_required|database_not_encrypted|rekey_failed|encryption_salt_missing|database_full|database_busy|database_io|database_corrupt|database_error)\]/
 
+// Every error SQLite reports has its extended result code in the message (`... - sqlite error 1555
+// (UNIQUE constraint failed: tasks.id)`, see Database::sqliteErrorMessage). Its name goes on
+// error.sqliteCode, as on Node
+const NATIVE_SQLITE_CODE = / - sqlite error (\d+)\b/
+
 export function withErrorCode(error: Error): Error {
-  const match = error && typeof error.message === 'string' && NATIVE_ERROR_CODE.exec(error.message)
-  if (match) {
-    ;(error as Error & { code?: string }).code = match[1]
+  if (!error || typeof error.message !== 'string') {
+    return error
+  }
+  const coded = error as Error & { code?: string; sqliteCode?: string }
+  const code = NATIVE_ERROR_CODE.exec(error.message)
+  if (code) {
+    coded.code = code[1]
+  }
+  const sqliteCode = NATIVE_SQLITE_CODE.exec(error.message)
+  const name = sqliteCode && sqliteCodeName(Number(sqliteCode[1]))
+  if (name) {
+    coded.sqliteCode = name
   }
   return error
 }
