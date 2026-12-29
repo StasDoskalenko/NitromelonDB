@@ -134,6 +134,13 @@ function readStart(path: string, length: number): Uint8Array {
     const buffer = new Uint8Array(length)
     const read = fs.readSync(fd, buffer, 0, length, 0)
     return buffer.subarray(0, read)
+  } catch (error) {
+    // A folder can be opened but not read. As natively, it reads as empty, and SQLite then refuses to
+    // open it (SQLITE_CANTOPEN)
+    if (errorCode(error) === 'EISDIR') {
+      return new Uint8Array(0)
+    }
+    throw error
   } finally {
     fs.closeSync(fd)
   }
