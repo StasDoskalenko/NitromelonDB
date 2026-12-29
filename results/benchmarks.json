@@ -12948,5 +12948,26 @@
       "ram": 178,
       "fps": 52.9
     }
+  },
+  {
+    "sha": "0ac3f51e7a95b37d43030bc5f62c2dbcd629fa58",
+    "date": "2026-12-29T19:57:38.028Z",
+    "prNumber": 311,
+    "subject": "fix(model): leave the record unchanged when an update's updater throws (#311)",
+    "android": {
+      "iterationCount": 5,
+      "score": 95,
+      "cpu": 27.1,
+      "ram": 178,
+      "fps": 54.3
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 95,
+      "cpu": 28.3,
+      "ram": 178,
+      "fps": 54.5
+    }
   }
 ]
