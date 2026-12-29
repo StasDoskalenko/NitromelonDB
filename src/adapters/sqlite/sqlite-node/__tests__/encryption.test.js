@@ -9,7 +9,7 @@ import Database from '../../../../Database'
 import SQLiteAdapter from '../../index'
 import NodeDatabase from '../Database'
 import DatabaseBridge from '../DatabaseBridge'
-import { decryptedCopyPath } from '../encryption'
+import { decryptedCopyPath, NodeEncryption } from '../encryption'
 
 const schema = appSchema({
   version: 1,
@@ -206,6 +206,32 @@ describe('SQLiteAdapter encryption on Node', () => {
     await close(other)
     await database.write(() => database.unsafe_EncryptDB('k2'))
     expect(await titles(database)).toEqual(['kept'])
+  })
+
+  it('rejects with database_busy when another connection holds a lock while it opens', async () => {
+    const path = tempPath()
+    await open(path, { passphrase: 'k1' })
+    DatabaseBridge.closeAllConnections()
+
+    const holder = new NodeDatabase(path, { passphrase: 'k1' })
+    // Fail at once rather than after better-sqlite3's 5 s busy timeout
+    const { openWithKey } = NodeEncryption.prototype
+    const spy = jest
+      .spyOn(NodeEncryption.prototype, 'openWithKey')
+      .mockImplementation(function openAtOnce(db, ...args) {
+        db.pragma('busy_timeout = 0')
+        return openWithKey.call(this, db, ...args)
+      })
+    try {
+      holder.instance.exec('begin exclusive')
+      const error = await setUpError(path, { passphrase: 'k1' })
+      expect(error).toMatchObject({ code: 'database_busy', sqliteCode: 'SQLITE_BUSY' })
+      expect(error.message).toMatch(/database is locked/)
+    } finally {
+      spy.mockRestore()
+      holder.instance.close()
+    }
+    expect(await setUpError(path, { passphrase: 'k1' })).toBe(null)
   })
 
   it("never treats a file it can't read as damaged without a passphrase", async () => {

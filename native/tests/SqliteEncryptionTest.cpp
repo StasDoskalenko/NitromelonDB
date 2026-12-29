@@ -8,6 +8,7 @@
 //   exactly at its commit) leaves a database that opens, complete, with the old or the new key.
 
 #include "SqliteEncryption.h"
+#include "SqliteError.h"
 
 #include <algorithm>
 #include <atomic>
@@ -218,6 +219,27 @@ static void opensNewEncryptedDatabase() {
     CHECK(tryOpen(path, "correct horse", false, &db) == "");
     CHECK(scalar(db, "select v from t") == "secret");
     sqlite3_close(db);
+    removeDatabase(path);
+}
+
+// Not a wrong key: SQLite's code is kept, so the app can tell it's a lock and try again
+static void openingALockedDatabaseKeepsSqlitesCode() {
+    std::string path = tempPath("locked");
+    sqlite3 *holder = nullptr;
+    CHECK(tryOpen(path, "key", false, &holder) == "");
+    CHECK(exec(holder, "create table t (v); begin exclusive;") == SQLITE_OK);
+
+    sqlite3 *db = rawOpen(path);
+    int code = SQLITE_OK;
+    try {
+        openWithKey(db, probeFile(path), "key", false, false);
+    } catch (const watermelondb::SqliteError &error) {
+        code = error.code;
+        CHECK(std::string(error.what()).find("database is locked - sqlite error 5") != std::string::npos);
+    }
+    CHECK(code == SQLITE_BUSY);
+    sqlite3_close(db);
+    sqlite3_close(holder);
     removeDatabase(path);
 }
 
@@ -944,6 +966,7 @@ int main() {
 #if NITROMELON_ENCRYPTION
     CHECK(isAvailable());
     opensNewEncryptedDatabase();
+    openingALockedDatabaseKeepsSqlitesCode();
     inMemoryDatabasesCantBeEncrypted();
     plaintextDatabaseNeedsOptIn();
     rekeysFromWal();

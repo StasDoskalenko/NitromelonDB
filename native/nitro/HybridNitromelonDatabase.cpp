@@ -214,9 +214,9 @@ private:
   std::vector<std::pair<size_t, jsi::PropNameID>> columns_;
 };
 
-// Set-up and reset errors start with a code in brackets, which JS puts on error.code (see withErrorCode
-// in src/adapters/sqlite/makeDispatcher/index.native.ts), so an app can tell a full disk or a lock
-// (try again later) from a damaged file (reset) in onSetUpError.
+// Errors from opening, setting up, migrating, resetting and writing start with a code in brackets,
+// which JS puts on error.code (see withErrorCode in src/adapters/sqlite/makeDispatcher/index.native.ts),
+// so an app can tell a full disk or a lock (try again later) from a damaged file (reset).
 const char* sqliteErrorCode(int extendedCode) {
   switch (extendedCode & 0xff) {
     case SQLITE_FULL:
@@ -234,8 +234,11 @@ const char* sqliteErrorCode(int extendedCode) {
 }
 
 // Called from a catch block. Rethrows the current exception with a code in front, and logs it.
-// An error that already has a code (encryption) is rethrown as it is.
-[[noreturn]] void rethrowWithErrorCode(const std::string& description) {
+// An error that already has a code (encryption) is rethrown as it is. With onlySqliteErrors (opening
+// and writing), so is any error SQLite didn't report (a malformed batch or sync payload, a refused
+// set-up): resetting the database wouldn't fix those. So is a constraint failure: the data broke a
+// rule, the database is fine. In a set-up, migration or reset it's a broken set-up: database_error.
+[[noreturn]] void rethrowWithErrorCode(const std::string& description, bool onlySqliteErrors = false) {
   try {
     throw;
   } catch (const ::watermelondb::encryption::EncryptionError&) {
@@ -244,13 +247,31 @@ const char* sqliteErrorCode(int extendedCode) {
     // Nothing was done to a closed database: it keeps its own error, not a database_* code
     throw;
   } catch (const ::watermelondb::SqliteError& ex) {
+    if (onlySqliteErrors && (ex.code & 0xff) == SQLITE_CONSTRAINT) {
+      throw;
+    }
     consoleError(description + " - " + ex.what());
     throw std::runtime_error("[" + std::string(sqliteErrorCode(ex.code)) + "] " + description + " - " + ex.what());
   } catch (const std::exception& ex) {
+    if (onlySqliteErrors) {
+      throw;
+    }
     consoleError(description + " - " + ex.what());
     throw std::runtime_error("[database_error] " + description + " - " + ex.what());
   }
 }
+
+// Runs a write and gives the errors SQLite reports a code (see rethrowWithErrorCode)
+template <typename Action>
+auto withSqliteErrorCode(const std::string& description, Action&& action) -> decltype(action()) {
+  try {
+    return action();
+  } catch (const std::exception&) {
+    rethrowWithErrorCode(description, true);
+  }
+}
+
+constexpr const char* kWriteFailed = "Failed to write to the database";
 
 } // namespace
 
@@ -364,7 +385,7 @@ jsi::Value HybridNitromelonDatabase::batchJSI(jsi::Runtime& runtime, const jsi::
     }
     cppOps.push_back(std::move(cppOp));
   }
-  database().batch(cppOps);
+  withSqliteErrorCode(kWriteFailed, [&] { database().batch(cppOps); });
   return jsi::Value::undefined();
 }
 
@@ -483,7 +504,8 @@ double HybridNitromelonDatabase::encryptionProgress() {
   return db_ ? db_->encryptionProgress() : -1;
 }
 
-NitromelonInitializeResult HybridNitromelonDatabase::initialize(const std::string& dbName, double expectedVersion) {
+// The first call opens the database (see database()). Its own refusal below keeps its message
+NitromelonInitializeResult HybridNitromelonDatabase::initialize(const std::string& dbName, double expectedVersion) try {
   int databaseVersion = database().getUserVersion();
   int expected = static_cast<int>(expectedVersion);
 
@@ -512,6 +534,8 @@ NitromelonInitializeResult HybridNitromelonDatabase::initialize(const std::strin
   consoleLog("Database has newer version (" + std::to_string(databaseVersion) + ") than what the app supports (" +
              std::to_string(expected) + "). Will reset database.");
   return NitromelonInitializeResult("schema_needed", std::nullopt);
+} catch (const std::exception&) {
+  rethrowWithErrorCode("Failed to open the database", true);
 }
 
 void HybridNitromelonDatabase::setUpWithSchema(const std::string&, const std::string& schema, double schemaVersion) {
@@ -529,9 +553,8 @@ void HybridNitromelonDatabase::setUpWithMigrations(const std::string&, const std
                                                    double toVersion) {
   try {
     database().migrate(migrationSchema, static_cast<int>(fromVersion), static_cast<int>(toVersion));
-  } catch (const std::exception& ex) {
-    consoleError("Failed to migrate the database correctly - " + std::string(ex.what()));
-    throw;
+  } catch (const std::exception&) {
+    rethrowWithErrorCode("Failed to migrate the database correctly");
   }
   initialized_ = true;
 }
@@ -626,19 +649,21 @@ void HybridNitromelonDatabase::batch(
     }
     cppOps.push_back(std::move(cppOp));
   }
-  database().batch(cppOps);
+  withSqliteErrorCode(kWriteFailed, [&] { database().batch(cppOps); });
 }
 
 std::vector<std::string> HybridNitromelonDatabase::destroyMatching(const std::string& table, const std::string& sql,
                                                                     const std::vector<NitroSqliteValue>& args,
                                                                     bool permanently, bool isUnconditional) {
   assert(initialized_);
-  return database().destroyMatching(table, sql, toSqliteArgs(args), permanently, isUnconditional);
+  return withSqliteErrorCode(kWriteFailed, [&] {
+    return database().destroyMatching(table, sql, toSqliteArgs(args), permanently, isUnconditional);
+  });
 }
 
 void HybridNitromelonDatabase::batchJSON(const std::string& operations) {
   assert(initialized_);
-  database().batchJSON(operations);
+  withSqliteErrorCode(kWriteFailed, [&] { database().batchJSON(operations); });
 }
 
 std::variant<nitro::NullType, std::string> HybridNitromelonDatabase::getLocal(const std::string& key) {
@@ -654,7 +679,9 @@ std::shared_ptr<AnyMap> HybridNitromelonDatabase::unsafeLoadFromSync(double json
                                                                      const std::string& preamble,
                                                                      const std::string& postamble) {
   assert(initialized_);
-  auto residual = database().loadFromSync(static_cast<int>(jsonId), schemaFromAnyMap(schema), preamble, postamble);
+  auto residual = withSqliteErrorCode(kWriteFailed, [&] {
+    return database().loadFromSync(static_cast<int>(jsonId), schemaFromAnyMap(schema), preamble, postamble);
+  });
   auto map = AnyMap::make(residual.size());
   for (const auto& entry : residual) {
     map->setString(entry.first, entry.second);
@@ -664,7 +691,7 @@ std::shared_ptr<AnyMap> HybridNitromelonDatabase::unsafeLoadFromSync(double json
 
 void HybridNitromelonDatabase::unsafeExecuteMultiple(const std::string& sql) {
   assert(initialized_);
-  database().lockAndExecuteMultiple(sql);
+  withSqliteErrorCode(kWriteFailed, [&] { database().lockAndExecuteMultiple(sql); });
 }
 
 void HybridNitromelonDatabase::unsafeResetDatabase(const std::string& schema, double schemaVersion) {

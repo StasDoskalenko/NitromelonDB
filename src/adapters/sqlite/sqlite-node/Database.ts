@@ -83,7 +83,14 @@ class Database {
       // eslint-disable-next-line no-console
       this.instance = new codec.Sqlite(path, { verboze: console.log })
     } catch (error) {
-      throw new Error(`Failed to open the database. - ${(error as Error).message}`)
+      // Keeps SQLite's code (SQLITE_CANTOPEN, ...), which DatabaseBridge turns into error.code.
+      // better-sqlite3 checks that the folder exists itself, and throws a TypeError without a code:
+      // that's SQLITE_CANTOPEN too, as SQLite reports it natively
+      const { code, message } = error as Error & { code?: unknown }
+      const isMissingFolder = message.includes('directory does not exist')
+      throw Object.assign(new Error(`Failed to open the database. - ${message}`), {
+        code: code ?? (isMissingFolder ? 'SQLITE_CANTOPEN' : undefined),
+      })
     }
 
     if (!this.instance || !this.instance.open) {
