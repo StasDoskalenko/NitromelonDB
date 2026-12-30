@@ -12990,5 +12990,26 @@
       "ram": 179,
       "fps": 55.5
     }
+  },
+  {
+    "sha": "d2341f230772d901a24d23a9f3a59dbf36109740",
+    "date": "2026-12-30T18:25:16.469Z",
+    "prNumber": 320,
+    "subject": "fix(sqlite): error.sqliteCode on native, error.code for a folder path on Node, and missing changelog credits (#320)",
+    "android": {
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 26.5,
+      "ram": 179,
+      "fps": 55.4
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 27.1,
+      "ram": 179,
+      "fps": 55.4
+    }
   }
 ]
