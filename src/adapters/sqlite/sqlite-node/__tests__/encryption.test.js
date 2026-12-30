@@ -234,6 +234,22 @@ describe('SQLiteAdapter encryption on Node', () => {
     expect(await setUpError(path, { passphrase: 'k1' })).toBe(null)
   })
 
+  it.each([
+    ['without a passphrase', undefined],
+    ['with a passphrase', { passphrase: 'k1' }],
+  ])('rejects with database_error when the path is a folder, %s', async (_name, encryption) => {
+    const path = tempPath()
+    fs.mkdirSync(path)
+    try {
+      const error = await setUpError(path, encryption)
+      expect(error.code).toBe('database_error')
+      expect(error.sqliteCode).toMatch(/^SQLITE_CANTOPEN/)
+      expect(fs.readdirSync(path)).toEqual([])
+    } finally {
+      fs.rmdirSync(path)
+    }
+  })
+
   it("never treats a file it can't read as damaged without a passphrase", async () => {
     const path = tempPath()
     fs.writeFileSync(path, 'not SQLite: maybe encrypted, maybe damaged, never recreated')

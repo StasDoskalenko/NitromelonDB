@@ -93,8 +93,29 @@ describe('withErrorCode', () => {
   it('still reads encryption codes, and leaves other errors alone', () => {
     const encryption = withErrorCode(new Error('[encryption_key_invalid] wrong key'))
     expect(encryption.code).toBe('encryption_key_invalid')
+    expect(encryption).not.toHaveProperty('sqliteCode')
     const other = withErrorCode(new Error('[something_else] no such table: tasks'))
     expect(other.code).toBe(undefined)
+    expect(other).not.toHaveProperty('sqliteCode')
+  })
+
+  it.each([
+    // Database::sqliteErrorMessage
+    [
+      '[database_io] Failed to write to the database - Failed to execute db update - sqlite error 778 (disk I/O error)',
+      'SQLITE_IOERR_WRITE',
+    ],
+    // SqliteDb's constructor, Database::executeMultiple: the code comes last
+    [
+      '[database_error] Failed to open the database - Error while trying to open database - unable to open database file - sqlite error 14',
+      'SQLITE_CANTOPEN',
+    ],
+    // A read: no error.code
+    ['Failed to prepare query statement - sqlite error 1 (no such table: nope)', 'SQLITE_ERROR'],
+  ])("puts SQLite's code on error.sqliteCode: %s", (message, sqliteCode) => {
+    const error = withErrorCode(new Error(message))
+    expect(error.sqliteCode).toBe(sqliteCode)
+    expect(error.message).toBe(message)
   })
 
   it('sets error.code when a native set-up call throws', () => {
@@ -129,12 +150,13 @@ describe('withErrorCode', () => {
     expect(mockDb[nativeMethod]).toHaveBeenCalledTimes(1)
     const { error } = callback.mock.calls[0][0]
     expect(error.code).toBe('database_full')
+    expect(error.sqliteCode).toBe('SQLITE_FULL')
     // The SQLite message and its extended code stay in the text
     expect(error.message).toBe(message)
     expect(errorListener).toHaveBeenCalledWith(error)
   })
 
-  it('leaves a constraint failure without a code', () => {
+  it('leaves a constraint failure without a code, but with its sqliteCode', () => {
     const dispatcher = makeDispatcher('nitro', 1, 'test', options)
     mockDb.batchJSI = jest.fn(() => {
       throw new Error(
@@ -143,6 +165,8 @@ describe('withErrorCode', () => {
     })
     const callback = jest.fn()
     dispatcher.call('batch', [[]], callback)
-    expect(callback.mock.calls[0][0].error.code).toBe(undefined)
+    const { error } = callback.mock.calls[0][0]
+    expect(error.code).toBe(undefined)
+    expect(error.sqliteCode).toBe('SQLITE_CONSTRAINT_PRIMARYKEY')
   })
 })

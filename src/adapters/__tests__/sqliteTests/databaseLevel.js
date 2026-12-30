@@ -245,9 +245,7 @@ export function failedSetUpTests(it) {
       expect(Object.prototype.toString.call(error)).toBe('[object Error]')
       expect(error.message).toMatch(/UNIQUE constraint failed/)
       expect(error.code).toBe(undefined)
-      if (platform === 'node') {
-        expect(error.sqliteCode).toBe('SQLITE_CONSTRAINT_PRIMARYKEY')
-      }
+      expect(error.sqliteCode).toBe('SQLITE_CONSTRAINT_PRIMARYKEY')
     } finally {
       await close(underlying)
       cleanupDb(dbName, platform)
@@ -368,9 +366,7 @@ export function failedSetUpTests(it) {
     try {
       const error = await rejection(underlying.initializingPromise)
       expectCode(error, platform, 'database_error')
-      if (platform === 'node') {
-        expect(error.sqliteCode).toBe('SQLITE_CANTOPEN')
-      }
+      expect(error.sqliteCode).toMatch(/^SQLITE_CANTOPEN/)
       expect(setUpErrors).toEqual([error])
     } finally {
       await close(underlying)
