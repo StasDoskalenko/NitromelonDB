@@ -6,6 +6,7 @@ import cleanup from './cleanup'
 import databaseLevel from './databaseLevel'
 import localChanges from './localChanges'
 import numbers from './numbers'
+import commitDurability from './commitDurability'
 
 /**
  * SQLite-specific tests that require a file-backed database.
@@ -25,6 +26,7 @@ export default () => {
   databaseLevel(it)
   localChanges(it)
   numbers(it)
+  commitDurability(it)
 
   return tests
 }

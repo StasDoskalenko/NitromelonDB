@@ -57,6 +57,7 @@ import HoldingDispatcher from './HoldingDispatcher'
 
 export type { SQL, SQLiteArg, SQLiteQuery }
 export type {
+  CommitDurability,
   DatabaseEncryptionState,
   EncryptionErrorCode,
   EncryptionEvents,
@@ -187,8 +188,16 @@ export default class SQLiteAdapter implements DatabaseAdapter {
       migrationEvents,
       usesExclusiveLocking = false,
       storeWholeNumbersAsIntegers = false,
+      commitDurability,
       experimentalUnsafeNativeReuse = false,
     } = options
+    // In production too: a misspelled value must not quietly keep the platform's default
+    invariant(
+      commitDurability === undefined ||
+        commitDurability === 'normal' ||
+        commitDurability === 'full',
+      `SQLiteAdapter: commitDurability must be 'normal' or 'full' (or left out for the platform's default), not ${JSON.stringify(commitDurability)}`,
+    )
     this.schema = schema
     this.migrations = migrations ?? null
     this._migrationEvents = migrationEvents
@@ -197,6 +206,7 @@ export default class SQLiteAdapter implements DatabaseAdapter {
     const dispatcherOptions = {
       usesExclusiveLocking,
       storeWholeNumbersAsIntegers,
+      ...(commitDurability ? { commitDurability } : {}),
       experimentalUnsafeNativeReuse,
       ...(options.web ? { web: options.web } : {}),
     }

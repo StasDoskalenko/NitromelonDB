@@ -1,6 +1,6 @@
 import defaultWasmAsset from '../sqlite-wasm/wa-sqlite-async.wasm'
 
-import type { ConnectionTag } from '../../../utils/common'
+import { logger, type ConnectionTag } from '../../../utils/common'
 import type { ResultCallback } from '../../../utils/fp/Result'
 import type {
   DatabaseEncryptionState,
@@ -235,6 +235,13 @@ export const makeDispatcher = (
 ): SqliteDispatcher => {
   if (options.usesExclusiveLocking) {
     throw new Error('SQLiteAdapter usesExclusiveLocking is not supported by wa-sqlite on web')
+  }
+  // wa-sqlite always commits with synchronous = FULL (sqlite-wasm/DatabaseDriver.ts); what reaches
+  // the disk is up to the browser's storage
+  if (options.commitDurability === 'normal') {
+    logger.warn(
+      "SQLiteAdapter commitDurability: 'normal' is ignored on web: wa-sqlite always commits with synchronous = FULL",
+    )
   }
   return new WaSQLiteDispatcher(tag, options.web)
 }

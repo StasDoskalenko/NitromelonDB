@@ -1,6 +1,6 @@
 import Database from './Database'
 import type { EncryptionConfig } from './encryption'
-import type { NativeBridgeBatchOperation, SQLiteArg } from '../type'
+import type { CommitDurability, NativeBridgeBatchOperation, SQLiteArg } from '../type'
 import encodeDestroyMatchingMutation from '../encodeDestroyMatchingMutation'
 import { USER_OBJECTS_QUERY, tablesWithoutVersionError } from '../tablesWithoutVersion'
 
@@ -84,8 +84,12 @@ class DatabaseDriver {
   // SQLiteAdapter's `encryption` passphrase and ifUnencrypted (set by DatabaseBridge)
   encryption: EncryptionConfig = {}
 
-  constructor(encryption: EncryptionConfig = {}) {
+  // SQLiteAdapter's commitDurability (set by DatabaseBridge)
+  commitDurability: CommitDurability | undefined
+
+  constructor(encryption: EncryptionConfig = {}, commitDurability?: CommitDurability) {
     this.encryption = encryption
+    this.commitDurability = commitDurability
   }
 
   cachedRecords: { [table: string]: Set<string> } = {}
@@ -122,7 +126,7 @@ class DatabaseDriver {
       }
     }
 
-    const database = new Database(getPath(dbName), this.encryption)
+    const database = new Database(getPath(dbName), this.encryption, this.commitDurability)
     this.database = database
     if (this.isSharedMemory) {
       DatabaseDriver.sharedMemoryConnections[dbName] = database

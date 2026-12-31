@@ -75,6 +75,46 @@ describe('Nitro dispatcher', () => {
     expect(error.message).toContain('Rebuild')
     expect(error.message).not.toContain('failed to open')
   })
+
+  it('calls setCommitDurability when the native build has it, and not otherwise', () => {
+    const nitro = require('../../../nitro/index').nitromelon
+    const setCommitDurability = jest.fn()
+    nitro.createAdapter.mockImplementationOnce(() => {
+      mockDb = { ...mockNativeDatabase(), setCommitDurability }
+      return mockDb
+    })
+    const dispatcher = makeDispatcher('nitro', 1, 'test', {
+      ...options,
+      commitDurability: 'normal',
+    })
+    expect(setCommitDurability).toHaveBeenCalledWith('normal')
+    const counted = jest.fn()
+    dispatcher.call('count', ['select count(*) as count from tasks', []], counted)
+    expect(counted).toHaveBeenCalledWith({ value: 3 })
+
+    // Unset: the platform's default, and no call (works on older native builds)
+    nitro.createAdapter.mockImplementationOnce(() => {
+      mockDb = { ...mockNativeDatabase(), setCommitDurability }
+      return mockDb
+    })
+    makeDispatcher('nitro', 1, 'test', options)
+    expect(setCommitDurability).toHaveBeenCalledTimes(1)
+  })
+
+  it('fails set-up, not silently, when the native build is older than commitDurability', () => {
+    const dispatcher = makeDispatcher('nitro', 1, 'test', { ...options, commitDurability: 'full' })
+    const initialized = jest.fn()
+    dispatcher.call('initialize', ['test', 1], initialized)
+    const { error } = initialized.mock.calls[0][0]
+    expect(error.code).toBe('native_method_missing')
+    expect(error.message).toContain('commitDurability')
+    expect(error.message).toContain('setCommitDurability')
+
+    // Closing still works
+    const closed = jest.fn()
+    dispatcher.call('unsafeCloseConnection', [], closed)
+    expect(closed).toHaveBeenCalledWith({ value: undefined })
+  })
 })
 
 describe('withErrorCode', () => {
