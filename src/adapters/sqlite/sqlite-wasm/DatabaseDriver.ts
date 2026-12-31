@@ -250,6 +250,11 @@ export default class DatabaseDriver {
     this.cachedRecords = {}
   }
 
+  // Not in WAL mode (see configure()), so there's no checkpoint to do
+  async vacuum(): Promise<void> {
+    await this.execute('VACUUM')
+  }
+
   async unsafeLoadFromSync(
     json: string,
     schema: SyncSchema,

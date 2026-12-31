@@ -108,4 +108,101 @@ describe('HoldingDispatcher', () => {
     holding.callNow('a', [], (result) => results.push(result))
     expect(results[0].error.message).toMatch(/isn't open yet/)
   })
+
+  describe('callAlone', () => {
+    // Answers `slow` when told to, and everything else right away
+    function makeSlowTarget() {
+      const target = makeTarget()
+      const { call } = target
+      target.call = (methodName, args, callback) => {
+        if (methodName === 'slow') {
+          target.calls.push('slow')
+          target.answer = callback
+        } else {
+          call(methodName, args, callback)
+        }
+      }
+      return target
+    }
+
+    it.each([[{ value: undefined }], [{ error: new Error('failed') }]])(
+      'holds later calls until it is answered: %p',
+      (result) => {
+        const holding = new HoldingDispatcher()
+        const target = makeSlowTarget()
+        holding.setTarget(target)
+        const answers = []
+        holding.call('a', [], () => answers.push('a'))
+        holding.callAlone('slow', [], (answer) => answers.push(answer))
+        holding.call('b', [], () => answers.push('b'))
+        holding.callAlone('slow', [], () => answers.push('slow 2'))
+        holding.call('c', [], () => answers.push('c'))
+        expect(target.calls).toEqual(['a', 'slow'])
+        target.answer(result)
+        expect(target.calls).toEqual(['a', 'slow', 'b', 'slow'])
+        target.answer({ value: undefined })
+        expect(target.calls).toEqual(['a', 'slow', 'b', 'slow', 'c'])
+        expect(answers).toEqual(['a', result, 'b', 'slow 2', 'c'])
+        holding.call('d', [], () => {})
+        expect(target.calls.pop()).toBe('d')
+      },
+    )
+
+    it('waits for its turn behind a hold, without blocking the work done in it', () => {
+      const holding = new HoldingDispatcher()
+      const target = makeSlowTarget()
+      holding.setTarget(target)
+      const release = holding.hold()
+      holding.call('a', [], () => {})
+      holding.callAlone('slow', [], () => {})
+      holding.call('b', [], () => {})
+      holding.callNow('now', [], () => {})
+      expect(target.calls).toEqual(['now'])
+      release()
+      expect(target.calls).toEqual(['now', 'a', 'slow'])
+      target.answer({ value: undefined })
+      expect(target.calls).toEqual(['now', 'a', 'slow', 'b'])
+    })
+
+    it('answers with the error and releases when the target throws', () => {
+      const holding = new HoldingDispatcher()
+      const target = makeTarget()
+      const { call } = target
+      target.call = (methodName, ...rest) => {
+        if (methodName === 'slow') {
+          throw new Error('thrown')
+        }
+        call(methodName, ...rest)
+      }
+      holding.setTarget(target)
+      const answer = jest.fn()
+      holding.callAlone('slow', [], answer)
+      expect(answer.mock.calls).toEqual([[{ error: new Error('thrown') }]])
+      holding.call('a', [], () => {})
+      expect(target.calls).toEqual(['a'])
+    })
+
+    it('releases when its callback throws, and calls it once', () => {
+      const holding = new HoldingDispatcher()
+      const target = makeTarget()
+      holding.setTarget(target)
+      const answer = jest.fn(() => {
+        throw new Error('callback')
+      })
+      expect(() => holding.callAlone('sync', [], answer)).toThrow('callback')
+      expect(answer).toHaveBeenCalledTimes(1)
+      holding.call('a', [], () => {})
+      expect(target.calls).toEqual(['sync', 'a'])
+    })
+
+    it('fails with the reason there is no database', () => {
+      const holding = new HoldingDispatcher()
+      const answer = jest.fn()
+      holding.callAlone('slow', [], answer)
+      const error = new Error('no passphrase')
+      holding.fail(error)
+      holding.callAlone('slow', [], answer)
+      expect(answer.mock.calls).toEqual([[{ error }], [{ error }]])
+    })
+  })
 })

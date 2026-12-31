@@ -55,6 +55,7 @@ public:
   bool isEncrypted() override;
   std::shared_ptr<Promise<void>> changeEncryptionKey(const std::string& newPassphrase) override;
   double encryptionProgress() override;
+  std::shared_ptr<Promise<void>> vacuum() override;
 
 protected:
   void loadHybridMethods() override;

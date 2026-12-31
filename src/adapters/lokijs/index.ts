@@ -165,6 +165,11 @@ export default class LokiJSAdapter implements DatabaseAdapter {
     this._dispatcher.call('unsafeExecute', [operations], callback)
   }
 
+  // Nothing to do: LokiJS drops deleted records from memory, and saves only what's left
+  vacuum(callback: ResultCallback<void>): void {
+    callback({ value: undefined })
+  }
+
   getLocal(key: string, callback: ResultCallback<string | null | undefined>): void {
     this._dispatcher.call('getLocal', [key], callback)
   }

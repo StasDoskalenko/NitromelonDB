@@ -95,6 +95,10 @@ export function fakeNative(
               callback({ value: undefined })
             }, native.rekeyDelay)
             return
+          case 'vacuum':
+            // a native background thread too
+            native.answerVacuum = callback
+            return
           case 'count':
             callback({ value: 0 })
             return

@@ -66,6 +66,9 @@ export interface NitromelonDatabase extends HybridObject<{ ios: 'c++'; android: 
   // even while changeEncryptionKey() holds every other call (SQLiteAdapter polls it for
   // encryption.events.onProgress)
   encryptionProgress(): number
+  // Vacuums the database and empties its WAL, on a background thread. Every other call waits for it
+  // (the native mutex), so JS holds them back meanwhile, as for changeEncryptionKey()
+  vacuum(): Promise<void>
 }
 
 export interface Nitromelon extends HybridObject<{ ios: 'c++'; android: 'c++' }> {

@@ -156,6 +156,10 @@ export default class SQLiteAdapter implements DatabaseAdapter {
   // With the `encryption` option only: holds calls while the passphrase resolves or the key changes
   _holdingDispatcher: HoldingDispatcher | null = null
 
+  // What `_dispatcher` sends calls to: the platform's dispatcher, behind a HoldingDispatcher with the
+  // `encryption` option, or once vacuum() was called
+  _target: SqliteDispatcher
+
   _encryptionEvents: EncryptionOptions['events']
 
   // Added with subscribeToEncryptionEvents(), called after `encryption.events`
@@ -202,7 +206,6 @@ export default class SQLiteAdapter implements DatabaseAdapter {
     }
     // Hacky-ish way to create an object with NativeModule-like shape, but that can dispatch method
     // calls to async, synch NativeModule, or JSI implementation w/ type safety in rest of the impl
-    let dispatcher: SqliteDispatcher
     const { encryption } = options
     // The passphrase the database was opened with, kept only until its layout is checked after
     // setup (_matchEncryptionLayout)
@@ -213,7 +216,7 @@ export default class SQLiteAdapter implements DatabaseAdapter {
       this._encryptionEvents = encryption.events
       const holding = new HoldingDispatcher()
       this._holdingDispatcher = holding
-      dispatcher = holding
+      this._target = holding
       const open = (passphrase: string) => {
         openedWith = passphrase
         return makeDispatcher(this._dispatcherType, this._tag, this.dbName, {
@@ -232,20 +235,16 @@ export default class SQLiteAdapter implements DatabaseAdapter {
         holding.setTarget(open(checkPassphrase(encryption.passphrase)))
       }
     } else {
-      dispatcher = makeDispatcher(this._dispatcherType, this._tag, this.dbName, dispatcherOptions)
+      this._target = makeDispatcher(this._dispatcherType, this._tag, this.dbName, dispatcherOptions)
     }
     this._dispatcher = {
       call: (methodName, args, callback) => {
-        const setUpError = this._setUpError
-        if (setUpError && !CALLABLE_AFTER_FAILED_SET_UP.has(methodName)) {
-          callback({
-            error: new Error(
-              `The database couldn't be set up, so ${methodName}() can't run. ${setUpError.message}`,
-            ),
-          })
+        const setUpError = this._setUpErrorFor(methodName)
+        if (setUpError) {
+          callback({ error: setUpError })
           return
         }
-        dispatcher.call(methodName, args, callback)
+        this._target.call(methodName, args, callback)
       },
     }
 
@@ -295,6 +294,14 @@ export default class SQLiteAdapter implements DatabaseAdapter {
         warnings.warnStorageSensitiveQuery(query, this.schema)
       this._checkStorageSensitiveSql = warnings.warnStorageSensitiveSql
     }
+  }
+
+  _setUpErrorFor(methodName: SqliteDispatcherMethod): Error | null {
+    return this._setUpError && !CALLABLE_AFTER_FAILED_SET_UP.has(methodName)
+      ? new Error(
+          `The database couldn't be set up, so ${methodName}() can't run. ${this._setUpError.message}`,
+        )
+      : null
   }
 
   get initializingPromise(): Promise<void> {
@@ -553,6 +560,29 @@ export default class SQLiteAdapter implements DatabaseAdapter {
         },
       )
     })
+  }
+
+  // Rebuilds the database file without its free space. Use database.vacuum(), which makes sure no
+  // write is running. Natively it runs on a background thread; every call made meanwhile waits here
+  // until it's done, instead of blocking the JS thread on the native mutex.
+  vacuum(callback: ResultCallback<void>): void {
+    const send = () => {
+      const error = this._setUpErrorFor('vacuum')
+      if (error) {
+        callback({ error })
+        return
+      }
+      const target = this._target
+      const holding = target instanceof HoldingDispatcher ? target : new HoldingDispatcher()
+      if (holding !== target) {
+        holding.setTarget(target)
+        this._target = holding
+      }
+      holding.callAlone('vacuum', [], callback)
+    }
+    // Setting up must not be held behind this. Neither must the number conversion, which goes through
+    // the tables by rowid: a vacuum can renumber those
+    this._initPromise.then(() => this._numberStorageConversion).then(send, send)
   }
 
   async testClone(options: Partial<SQLiteAdapterOptions> = {}): Promise<SQLiteAdapter> {

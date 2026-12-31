@@ -329,6 +329,8 @@ async function dispatch(request: WorkerRequest): Promise<unknown> {
       invalidateAfterMutation(runtime, tag, connectionKey, false)
       return result
     }
+    case 'vacuum':
+      return driver.vacuum()
     case 'getLocal':
       return driver.getLocal(String(args[0]))
     case 'unsafeExecuteMultiple': {

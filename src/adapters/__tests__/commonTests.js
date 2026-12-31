@@ -991,6 +991,19 @@ export default () => {
     await adapter.batch([['create', 'tasks', mockTaskRaw({ id: 't2', text1: 'baz', order: 2 })]])
     expect(await adapter.count(taskQuery())).toBe(1)
   })
+  it('can vacuum, keeping the records', async (adapter) => {
+    await adapter.batch([
+      ['create', 'tasks', mockTaskRaw({ id: 't1', text1: 'bar', order: 1 })],
+      ['create', 'tasks', mockTaskRaw({ id: 't2', text1: 'baz', order: 2 })],
+    ])
+    await adapter.setLocal('key', 'value')
+    await adapter.batch([['destroyPermanently', 'tasks', 't2']])
+    expect(await adapter.vacuum()).toBe(undefined)
+    expect(await adapter.queryIds(taskQuery())).toEqual(['t1'])
+    expect(await adapter.getLocal('key')).toBe('value')
+    await adapter.batch([['create', 'tasks', mockTaskRaw({ id: 't3', text1: 'new', order: 3 })]])
+    expect(await adapter.count(taskQuery())).toBe(2)
+  })
   it('queues actions correctly', async (adapter) => {
     function queryable(promise) {
       let isSettled = false

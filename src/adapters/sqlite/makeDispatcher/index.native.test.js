@@ -74,6 +74,10 @@ describe('Nitro dispatcher', () => {
     expect(error.message).toContain('the native build has no method someFutureMethod')
     expect(error.message).toContain('Rebuild')
     expect(error.message).not.toContain('failed to open')
+
+    const vacuumed = jest.fn()
+    dispatcher.call('vacuum', [], vacuumed)
+    expect(vacuumed.mock.calls[0][0].error.code).toBe('native_method_missing')
   })
 })
 
@@ -116,6 +120,24 @@ describe('withErrorCode', () => {
     const error = withErrorCode(new Error(message))
     expect(error.sqliteCode).toBe(sqliteCode)
     expect(error.message).toBe(message)
+  })
+
+  // What Nitro rejects with from a background thread: [code] and SQLite's own code in the message
+  it('sets error.code and error.sqliteCode when a native vacuum rejects', async () => {
+    const dispatcher = makeDispatcher('nitro', 1, 'test', options)
+    const vacuum = () => new Promise((resolve) => dispatcher.call('vacuum', [], resolve))
+    mockDb.vacuum = jest.fn(() => Promise.resolve())
+    expect(await vacuum()).toEqual({ value: undefined })
+    mockDb.vacuum = jest.fn(() =>
+      Promise.reject(
+        new Error(
+          '[database_busy] Failed to vacuum the database - database is locked - sqlite error 5 (No data was lost, call vacuum() again later)',
+        ),
+      ),
+    )
+    const { error } = await vacuum()
+    expect(error.code).toBe('database_busy')
+    expect(error.sqliteCode).toBe('SQLITE_BUSY')
   })
 
   it('sets error.code when a native set-up call throws', () => {

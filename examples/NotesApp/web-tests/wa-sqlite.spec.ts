@@ -122,3 +122,143 @@ test('passes the shared adapter and SQLite-specific suites in Chromium', async (
     failures.length ? `Adapter suite failures:\n\n${failures.join('\n\n')}` : undefined,
   ).toEqual([])
 })
+
+// Talks to the library's worker directly, to look at what it leaves in IndexedDB
+test('vacuums the database stored in IndexedDB', async ({ page }) => {
+  await page.addInitScript(() => {
+    const NativeWorker = window.Worker
+    window.Worker = class extends NativeWorker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options)
+        Object.assign(window, { sqliteWorkerUrl: String(url) })
+      }
+
+      postMessage(message: { wasmUrl?: string }) {
+        Object.assign(window, { sqliteWasmUrl: message.wasmUrl })
+        super.postMessage(message)
+      }
+    }
+  })
+  await page.goto('/')
+  await expect(page.getByTestId('subtitle')).toContainText('100 notes', { timeout: 90_000 })
+
+  const result = await page.evaluate(async () => {
+    const { sqliteWorkerUrl, sqliteWasmUrl } = window as unknown as Record<string, string>
+    const dbName = 'vacuum-test'
+    const schema = 'create table notes (id primary key, body text);'
+
+    async function connect() {
+      const worker = new Worker(sqliteWorkerUrl)
+      let id = 0
+      const call = (method: string, ...args: unknown[]) =>
+        new Promise<any>((resolve, reject) => {
+          id += 1
+          const requestId = id
+          const listener = ({ data }: MessageEvent) => {
+            if (data.id !== requestId) return
+            worker.removeEventListener('message', listener)
+            if (data.error) reject(new Error(data.error.message))
+            else resolve(data.value)
+          }
+          worker.addEventListener('message', listener)
+          worker.postMessage({ id, tag: 1, method, args, wasmUrl: sqliteWasmUrl })
+        })
+      if ((await call('initialize', dbName, 1)).code !== 'ok') {
+        await call('setUpWithSchema', dbName, schema, 1)
+      }
+      const value = async (sql: string) =>
+        Object.values((await call('unsafeQueryRaw', sql, []))[0] as object)[0]
+      const insert = (from: number, to: number, text: string) =>
+        call(
+          'unsafeExecuteMultiple',
+          `with recursive n(i) as (select ${from} union all select i + 1 from n where i < ${to})
+           insert into notes select 'n' || i, '${text}' || i || hex(zeroblob(1000)) from n;`,
+        )
+      return { worker, call, value, insert }
+    }
+
+    // How many IndexedDB entries the database has, and how many contain `text`
+    async function stored(text: string) {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(`nitromelondb-${dbName}`)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      let entries = 0
+      let matches = 0
+      for (const store of Array.from(db.objectStoreNames)) {
+        const rows = await new Promise<any[]>((resolve) => {
+          const request = db.transaction(store).objectStore(store).getAll()
+          request.onsuccess = () => resolve(request.result)
+        })
+        entries += rows.length
+        matches += rows.filter(
+          ({ data }) => data && new TextDecoder('latin1').decode(data).includes(text),
+        ).length
+      }
+      db.close()
+      return { entries, matches }
+    }
+
+    const first = await connect()
+    await first.insert(1, 10, 'kept')
+    await first.insert(11, 2000, 'deleted-secret-text')
+    await first.call('unsafeExecuteMultiple', "delete from notes where body like 'deleted%';")
+    const before = { pages: await first.value('pragma page_count'), ...(await stored('secret')) }
+
+    const start = performance.now()
+    await first.call('vacuum')
+    const ms = performance.now() - start
+    const after = {
+      pages: await first.value('pragma page_count'),
+      free: await first.value('pragma freelist_count'),
+      ...(await stored('secret')),
+    }
+
+    // The same connection writes past the old end of the file, then a new worker reads it
+    await first.insert(3001, 5500, 'grown')
+    await first.call('vacuum')
+    first.worker.terminate()
+    const second = await connect()
+    const reopened = {
+      integrity: await second.value('pragma integrity_check'),
+      count: await second.value('select count(*) from notes'),
+      version: await second.value('pragma user_version'),
+    }
+
+    // Another connection, as from another tab, that is reading
+    const third = await connect()
+    await third.call('unsafeExecuteMultiple', 'begin; select count(*) from notes;')
+    let state = 'waiting'
+    const vacuum = second.call('vacuum').then(
+      () => {
+        state = 'vacuumed'
+      },
+      (error) => {
+        state = error.message
+      },
+    )
+    // Longer than the adapter's busy_timeout
+    await new Promise((resolve) => setTimeout(resolve, 7000))
+    const whileReading = state
+    await third.call('unsafeExecuteMultiple', 'commit;')
+    await vacuum
+    const afterReader = {
+      state,
+      integrity: await third.value('pragma integrity_check'),
+      count: await third.value('select count(*) from notes'),
+    }
+    second.worker.terminate()
+    third.worker.terminate()
+    return { before, after, ms, reopened, whileReading, afterReader }
+  })
+
+  expect(result.before.matches).toBeGreaterThan(0)
+  expect(result.after).toMatchObject({ free: 0, matches: 0 })
+  expect(result.after.pages).toBeLessThan(Number(result.before.pages) / 5)
+  expect(result.after.entries).toBeLessThan(result.before.entries / 5)
+  expect(result.reopened).toEqual({ integrity: 'ok', count: 2510, version: 1 })
+  // Web Locks queue: the vacuum waits for the reader, instead of failing with a busy error
+  expect(result.whileReading).toBe('waiting')
+  expect(result.afterReader).toEqual({ state: 'vacuumed', integrity: 'ok', count: 2510 })
+})

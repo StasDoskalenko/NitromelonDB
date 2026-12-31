@@ -1,7 +1,7 @@
 ---
 title: Performance
 hide_title: true
-description: "Build a fast NitromelonDB app: observing, lists, writes, batching, indexes, setup and sync patterns, and storing whole numbers as integers (opt-in)."
+description: "Build a fast NitromelonDB app: observing, lists, writes, batching, indexes, setup and sync patterns, and shrinking the database file, and storing whole numbers as integers (opt-in)."
 ---
 
 # Performance
@@ -43,6 +43,30 @@ Most of an app's speed comes from how it reads and writes, not from the database
 - **One sync at a time**, started from one function that returns the running sync, retried once after a failure, and debounced when it's triggered by local changes. See [Sync frontend](../Sync/Frontend.md).
 - **`paginatedPulls: true`**, so a first sync arrives in pages and is applied as it comes (versions after 0.32.0).
 - **A backend that sends every record as `updated`**, with `sendCreatedAsUpdated: true`. See [Sync backend](../Sync/Backend.md).
+
+## Shrink the database file
+
+Deleting records doesn't make the database file smaller: SQLite keeps the space for later writes, and what was deleted can still be read in the file. `database.vacuum()` rebuilds the file without it:
+
+```js
+await database.write(async () => {
+  await database.get('messages').query(Q.where('archived', true)).destroyAllPermanently()
+  await database.vacuum()
+})
+```
+
+It works on iOS, Android, Windows, Node.js and the web, and must be called inside a writer. Records, queries and observers stay valid. With LokiJS it does nothing, since LokiJS doesn't save deleted records.
+
+**When to call it:** after deleting a lot, or when deleted data must leave the file. Not on every launch: it rewrites the whole database, and SQLite reuses the free space anyway.
+
+- **Other database calls wait until it's done.** On iOS, Android and Windows it runs on a background thread, so the app stays responsive, but anything that needs the database waits. On Node.js it blocks the thread, like every other call. On a Mac, rebuilding a 100 MB database with half its rows deleted took about half a second; phones are slower, so measure on yours.
+- **It needs free disk space**, up to about twice the size of the database, while it runs. Without it, it fails with `database_full`.
+- **It fails with `database_busy` if another connection is using the database** (a second adapter, an app extension or widget, a background process). No data is lost, but the file may not have shrunk yet, and deleted data may still be on disk. Call it again later. On the web it waits for the other tab instead.
+- **Any other failure also leaves your data as it was.** See [Error codes](../Setup.md#error-codes).
+- **Encrypted databases** stay encrypted, with the same passphrase. SQLite then keeps the rebuilt copy in memory instead of in a temporary file, so vacuuming needs about as much memory as the size of the database after it (58 MB more for one that ended at 52 MB, on a Mac). Think twice before vacuuming a very large one on a phone. They already [overwrite deleted data](../Encryption/HowItWorks.md), so there it's only about size.
+- **Raw SQL that relies on `rowid`:** SQLite may give rows new `rowid`s, unless the table has an `INTEGER PRIMARY KEY`, which NitromelonDB's tables don't. If you made something that stores them, such as an FTS5 table with `content=`, rebuild it afterwards.
+
+**Not a secure erase.** After `vacuum()` the deleted data is no longer in the database's files, but flash storage can keep old copies of what was overwritten, and so can backups.
 
 ## Store whole numbers as integers (opt-in)
 

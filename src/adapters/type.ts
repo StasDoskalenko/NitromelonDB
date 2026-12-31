@@ -106,4 +106,8 @@ export interface DatabaseAdapter {
   // Optional (SQLiteAdapter on iOS/Android/Windows). Encrypts, re-keys, or ('') decrypts the
   // database in place. Called by Database#unsafe_EncryptDB()/unsafe_DecryptDB() from a writer
   unsafeChangeEncryptionKey?(newPassphrase: string, callback: ResultCallback<void>): void
+
+  // Optional. Rebuilds the database file without the space deleted rows left behind. Called by
+  // Database#vacuum() from a writer. Answers once the file on disk is done, and changes no data
+  vacuum?(callback: ResultCallback<void>): void
 }

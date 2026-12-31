@@ -875,6 +875,22 @@ export default class Database {
   }
 
   /**
+   * Rebuilds the database file without the space that deleted records left behind, so that the file
+   * gets smaller and the deleted content is no longer in it. Must be called from inside a writer.
+   * Records, queries and observers stay valid.
+   *
+   * It rewrites the whole database, and other database calls wait until it's done: call it after
+   * deleting a lot, not on every launch. If it rejects, no data was lost and it can be called again,
+   * e.g. with `error.code` `database_busy`: another connection was using the database.
+   *
+   * See docs/Advanced/Performance.
+   */
+  async vacuum(): Promise<void> {
+    this._ensureInWriter(`Database.vacuum()`)
+    await this.adapter.vacuum()
+  }
+
+  /**
    * Resets the database
    *
    * This permanently deletes the database (all records, metadata, and `LocalStorage`) and sets

@@ -19,6 +19,7 @@ export default class ErrorAdapter {
   getLocal = (): never => throwError('getLocal')
   setLocal = (): never => throwError('setLocal')
   removeLocal = (): never => throwError('removeLocal')
+  vacuum = (): never => throwError('vacuum')
   testClone = (): never => throwError('testClone')
 
   get underlyingAdapter(): never {
