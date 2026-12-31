@@ -77,8 +77,8 @@ async function expectResetRecovers(adapter) {
 }
 
 // An adapter whose setup failed: unsafeResetDatabase() is how the app starts over
-async function adapterWhoseSetUpFails(dbName, error) {
-  const underlying = new SQLiteAdapter({ dbName, schema: testSchema })
+async function adapterWhoseSetUpFails(dbName, error, options) {
+  const underlying = new SQLiteAdapter({ dbName, schema: testSchema, ...options })
   await expect(underlying.initializingPromise).rejects.toThrow(error)
   return new DatabaseAdapterCompat(underlying)
 }
@@ -122,4 +122,32 @@ describe('SQLite adapter (Node) with a damaged database file', () => {
     const adapter = await adapterWhoseSetUpFails(dbName, /malformed/)
     await expectResetRecovers(adapter)
   })
+
+  // Its pragmas run while opening, and fail on a damaged file: that must not get in the way
+  it.each([
+    ['full', 'not a database', 2],
+    ['normal', 'not a database', 1],
+    ['full', 'truncated', 2],
+    ['normal', 'truncated', 1],
+  ])(
+    "commitDurability: '%s', a file that is %s: unsafeResetDatabase() recovers, with the option set",
+    async (commitDurability, damage, synchronous) => {
+      const dbName = await databaseWithTasks()
+      if (damage === 'truncated') {
+        fs.truncateSync(dbName, fs.statSync(dbName).size / 2)
+      } else {
+        fs.writeFileSync(dbName, Buffer.alloc(16384, 0x41))
+      }
+
+      const adapter = await adapterWhoseSetUpFails(
+        dbName,
+        damage === 'truncated' ? /malformed/ : /file is not a database/,
+        { commitDurability },
+      )
+      await adapter.unsafeResetDatabase()
+      const [{ driver }] = Object.values(DatabaseBridge.connections)
+      expect(driver.database.instance.pragma('synchronous', { simple: true })).toBe(synchronous)
+      await expectResetRecovers(adapter)
+    },
+  )
 })

@@ -117,7 +117,21 @@ class Database {
       throw error
     }
 
-    // Per connection, so on every open: also after a decrypt or a corrupt file reopens it
+    try {
+      this.applyCommitDurability()
+    } catch (error) {
+      // Setting `synchronous` reads the schema, which a damaged file fails. Open it anyway, as
+      // without the option: the first read reports the same error, and unsafeResetDatabase() needs
+      // the connection to recreate the file (which opens it again, and sets the pragmas then)
+      if (!isCorruptionError(error)) {
+        this.instance.close()
+        throw error
+      }
+    }
+  }
+
+  // Per connection, so on every open: also after a decrypt or a corrupt file reopens it
+  applyCommitDurability(): void {
     if (this.commitDurability === 'full') {
       // F_FULLFSYNC: on macOS a plain fsync doesn't flush the drive's cache
       this.instance.exec(
