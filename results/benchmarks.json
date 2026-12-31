@@ -13011,5 +13011,26 @@
       "ram": 179,
       "fps": 55.4
     }
+  },
+  {
+    "sha": "8eb6a2461f3ba81553bff0203c41b5a26f9796ae",
+    "date": "2026-12-31T20:03:23.937Z",
+    "prNumber": 321,
+    "subject": "chore: release v0.33.0-beta.4 (#321)",
+    "android": {
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 25.4,
+      "ram": 182,
+      "fps": 55.2
+    },
+    "androidReference": {
+      "reference": "v0.32.0",
+      "iterationCount": 5,
+      "score": 96,
+      "cpu": 25.3,
+      "ram": 181,
+      "fps": 54.8
+    }
   }
 ]
