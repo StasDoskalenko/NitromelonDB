@@ -126,6 +126,14 @@ describe('batch() that rejects', () => {
       inWriter(({ db, a, b }) => db.batch([a], b)),
       'multiple arrays were passed',
     ],
+    'an array passed to writer.batch()': [
+      ({ db, a, b }) => db.write((writer) => writer.batch([a, b])),
+      /undefined/,
+    ],
+    'a record and an array passed to writer.batch()': [
+      ({ db, a, b }) => db.write((writer) => writer.batch(a, [b])),
+      /undefined/,
+    ],
     'not being in a writer': [
       ({ db, a, b }) => db.batch(a, b),
       'can only be called from inside of a Writer',

@@ -554,7 +554,7 @@ export default class Database {
     } catch (error) {
       preparedChanges.forEach(undoPreparedChange)
       // Records that weren't reached, and any passed with bad arguments
-      ;(args.flat() as Array<Model | null | undefined | false>).forEach(undoUnsentChange)
+      ;(args.flat(Infinity) as Array<Model | null | undefined | false>).forEach(undoUnsentChange)
       throw error
     }
     const { batchOperations, changeNotifications } = collected
