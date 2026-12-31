@@ -37,6 +37,7 @@ const sidebars = {
       'docs/Hooks',
       'docs/Query',
       'docs/Writers',
+      'docs/CommonErrors',
     ],
     Sync: [
       'docs/Sync/Intro',

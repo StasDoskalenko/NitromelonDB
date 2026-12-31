@@ -84,7 +84,8 @@ Severity: Medium for loops over data of unknown size (imports, "mark all as read
 - `create`, `update`, `batch`, `markAsDeleted`, `destroyPermanently` called outside `database.write()` / `@writer` / `useWriter`: throws at runtime. Often hidden in a code path tests don't cover.
 - A field assigned outside a builder (`post.title = 'x'` in a component or a service): throws.
 - `record.id = ...` outside `create()` / `prepareCreate()`: throws. (`_raw.id` inside the create builder and `prepareCreateFromDirtyRaw` are fine.)
-- A `prepareUpdate()` / `prepareCreate()` result that never reaches `batch()`, or reaches it in a later writer.
+- A `prepareUpdate()` / `prepareCreate()` result that never reaches `batch()`, or reaches it in a later writer. The record then fails with "Cannot update a record with pending changes" ([Common errors](https://stasdoskalenko.github.io/NitromelonDB/docs/CommonErrors.md#pending-changes)). Check early returns, and errors thrown between preparing and `batch()`.
+- A retry that passes the same prepared update or delete to `batch()` again after it failed. A failed `batch()` undoes them, so they must be prepared again. (Records from `prepareCreate()` can be passed again as they are.)
 
 ## W7. Deleting records one by one
 

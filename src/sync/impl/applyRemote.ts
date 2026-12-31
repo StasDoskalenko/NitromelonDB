@@ -15,6 +15,7 @@ import type {
 import type { CachedQueryResult } from '../../adapters/type'
 import * as Q from '../../QueryDescription'
 import { columnName } from '../../Schema'
+import { undoUnsentChange } from '../../Model/preparedChanges'
 
 import type {
   SyncTableChangeSet,
@@ -348,7 +349,8 @@ function prepareApplyRemoteChangesToCollection<T extends Model>(
   recordsToApply: RecordsToApplyRemoteChangesTo<T>,
   collection: Collection<T>,
   context: ApplyRemoteChangesContext,
-): Array<T | null> {
+  recordsToBatch: Array<Model | null>, // mutating - perf critical
+): void {
   const { sendCreatedAsUpdated, log, conflictResolver } = context
   const { table } = collection
   const {
@@ -366,8 +368,6 @@ function prepareApplyRemoteChangesToCollection<T extends Model>(
       `[Sync] 'sendCreatedAsUpdated' option is enabled, and yet server sends some records as 'created'`,
     )
   }
-
-  const recordsToBatch: Array<T | null> = [] // mutating - perf critical
 
   // Insert and update records
   created.forEach((raw) => {
@@ -410,8 +410,24 @@ function prepareApplyRemoteChangesToCollection<T extends Model>(
   deleted.forEach((record) => {
     recordsToBatch.push(record.prepareDestroyPermanently())
   })
+}
 
-  return recordsToBatch
+// If `prepare` throws (e.g. `conflictResolver` does), the records it already prepared never get to
+// `batch()`, so they're undone here
+const prepareAndBatch = async (
+  db: Database,
+  prepare: (recordsToBatch: Array<Model | null>) => void,
+): Promise<void> => {
+  const recordsToBatch: Array<Model | null> = []
+  try {
+    prepare(recordsToBatch)
+  } catch (error) {
+    recordsToBatch.forEach(undoUnsentChange)
+    throw error
+  }
+  if (recordsToBatch.length) {
+    await db.batch(recordsToBatch)
+  }
 }
 
 const destroyAllDeletedRecords = async (
@@ -431,17 +447,12 @@ const applyAllRemoteChanges = async (
   context: ApplyRemoteChangesContext,
 ): Promise<void> => {
   const { db } = context
-  const allRecords: Array<Model | null> = []
-  toPairs(recordsToApply).forEach(([tableName, records]) => {
-    prepareApplyRemoteChangesToCollection(records, db.get(tableName as TableName), context).forEach(
-      (record) => {
-        allRecords.push(record)
-      },
-    )
+  await prepareAndBatch(db, (recordsToBatch) => {
+    toPairs(recordsToApply).forEach(([tableName, records]) => {
+      const collection = db.get(tableName as TableName)
+      prepareApplyRemoteChangesToCollection(records, collection, context, recordsToBatch)
+    })
   })
-  if (allRecords.length) {
-    await db.batch(allRecords)
-  }
 }
 
 // Splits changes to apply to a collection into chunks of (at most) `size` records
@@ -482,7 +493,9 @@ const unsafeApplyAllRemoteChangesByBatches = async (
   for (const [tableName, records] of toPairs(recordsToApply)) {
     const collection = db.get(tableName as TableName)
     for (const chunk of chunkRecordsToApply(records, 5000)) {
-      await db.batch(prepareApplyRemoteChangesToCollection(chunk, collection, context))
+      await prepareAndBatch(db, (recordsToBatch) =>
+        prepareApplyRemoteChangesToCollection(chunk, collection, context, recordsToBatch),
+      )
     }
   }
 }

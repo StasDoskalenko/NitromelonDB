@@ -564,6 +564,76 @@ describe('applyRemoteChanges', () => {
       expect(projects._cache.map.has('p11999')).toBe(false)
     })
   })
+  describe('a pull that fails', () => {
+    const changes = {
+      mock_projects: { created: [{ id: 'new', name: 'remote' }], deleted: ['pSynced'] },
+      mock_tasks: {
+        updated: [
+          { id: 'tSynced', name: 'remote' },
+          { id: 'tUpdated', name: 'remote', description: 'remote' },
+        ],
+      },
+    }
+    const expectRecordsUnchanged = async (getContext) => {
+      for (const _unsafeBatchPerCollection of [false, true]) {
+        const { database, projects, tasks } = makeDatabase()
+        await makeLocalChanges(database)
+        const records = [
+          await projects.find('pSynced'),
+          await tasks.find('tSynced'),
+          await tasks.find('tUpdated'),
+        ]
+        const raws = records.map((record) => record._raw)
+        const copies = raws.map((raw) => ({ ...raw }))
+
+        await expectToRejectWithMessage(
+          testApplyRemoteChanges(database, changes, {
+            _unsafeBatchPerCollection,
+            ...getContext(database),
+          }),
+          'pull failed',
+        )
+
+        records.forEach((record, i) => {
+          expect(record._raw).toBe(raws[i])
+          expect(record._raw).toEqual(copies[i])
+          expect(record._preparedState).toBe(null)
+          expect(record._preparedChanges).toBe(null)
+        })
+
+        // the next pull works
+        jest.restoreAllMocks()
+        await testApplyRemoteChanges(database, changes)
+        await expectSyncedAndMatches(projects, 'new', { name: 'remote' })
+        await expectSyncedAndMatches(tasks, 'tSynced', { name: 'remote' })
+        expect(await getRaw(tasks, 'tUpdated')).toMatchObject({
+          name: 'local',
+          description: 'remote',
+          _status: 'updated',
+        })
+      }
+    }
+    it('leaves local records as they were if saving fails', async () => {
+      await expectRecordsUnchanged((database) => {
+        jest.spyOn(database.adapter, 'batch').mockRejectedValue(new Error('pull failed'))
+        return {}
+      })
+    })
+    it('leaves local records as they were if conflictResolver throws', async () => {
+      await expectRecordsUnchanged((database) => {
+        // so that with _unsafeBatchPerCollection, projects aren't saved before tasks fail
+        jest.spyOn(database.adapter, 'batch').mockRejectedValue(new Error('pull failed'))
+        return {
+          conflictResolver: (table, local, remote, resolved) => {
+            if (local.id === 'tUpdated') {
+              throw new Error('pull failed')
+            }
+            return resolved
+          },
+        }
+      })
+    })
+  })
   it('rejects invalid records', async () => {
     const { database } = makeDatabase()
 
