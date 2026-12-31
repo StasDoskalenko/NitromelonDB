@@ -702,6 +702,51 @@ describe('Updater that throws', () => {
   })
 })
 
+describe('Records with pending changes', () => {
+  it('explains the usual cause', async () => {
+    const { db, tasks } = mockDatabase()
+    const task = await db.write(() => tasks.create())
+    task.prepareMarkAsDeleted()
+    const help =
+      /\(mock_tasks#\w+\)\. This usually means that it was prepared .* not passed to database\.batch\(\).*CommonErrors#pending-changes$/
+    const expectMessage = (fn, start) => {
+      expect(fn).toThrow(start)
+      expect(fn).toThrow(help)
+    }
+    expectMessage(() => task.prepareUpdate(), 'Cannot update a record with pending changes (')
+    expectMessage(
+      () => task.prepareMarkAsDeleted(),
+      'Cannot mark a record with pending changes as deleted (',
+    )
+    expectMessage(
+      () => task.prepareDestroyPermanently(),
+      'Cannot destroy permanently record with pending changes (',
+    )
+  })
+  it('does not leave descendants prepared if one of them has pending changes', async () => {
+    const { db, projects, tasks } = mockDatabase()
+    await db.write(async () => {
+      const project = await projects.create()
+      const makeTask = () => tasks.create((task) => task.project.set(project))
+      const [first, pending, last] = [await makeTask(), await makeTask(), await makeTask()]
+      pending.prepareMarkAsDeleted()
+
+      for (const method of ['experimentalMarkAsDeleted', 'experimentalDestroyPermanently']) {
+        await expectToRejectWithMessage(project[method](), 'with pending changes')
+        ;[project, first, last].forEach((record) => {
+          expect(record._preparedState).toBe(null)
+          expect(record.syncStatus).toBe('created')
+        })
+        // prepared by the caller, who can still batch it
+        expect(pending._preparedState).toBe('markAsDeleted')
+      }
+      await db.batch(pending)
+      await project.experimentalDestroyPermanently()
+      expect(await tasks.query().fetchCount()).toBe(0)
+    })
+  })
+})
+
 describe('Automatic created_at/updated_at', () => {
   it('_prepareCreate: sets created_at on create if model defines it', () => {
     const db = makeDatabase()

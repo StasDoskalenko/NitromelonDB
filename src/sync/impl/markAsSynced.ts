@@ -1,6 +1,7 @@
 import areRecordsEqual from '../../utils/fp/areRecordsEqual'
 import { logError } from '../../utils/common'
 import type { Database, Model, RecordId, TableName } from '../..'
+import { prepareAll } from '../../Model/preparedChanges'
 
 import { prepareMarkAsSynced } from './helpers'
 import type { SyncLocalChanges, SyncRejectedIds } from '../index'
@@ -71,7 +72,10 @@ export default function markLocalChangesAsSynced(
     // update and destroy records concurrently
     await Promise.all([
       db.batch(
-        recordsToMarkAsSynced(syncedLocalChanges, rejectedIds || {}).map(prepareMarkAsSynced),
+        prepareAll(
+          recordsToMarkAsSynced(syncedLocalChanges, rejectedIds || {}),
+          prepareMarkAsSynced,
+        ),
       ),
       ...destroyDeletedRecords(db, syncedLocalChanges, rejectedIds || {}),
     ])

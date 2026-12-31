@@ -139,6 +139,7 @@ class Post extends Model {
   - Advanced: you can pass `collection.prepareCreateFromDirtyRaw({ put your JSON here })`
   - You can pass falsy values (null, undefined, false) to batch — they will simply be ignored.
   - You can also pass a single array argument instead of a list of arguments
+- If `batch()` rejects because the changes couldn't be saved, prepared updates and deletes are undone. To retry, prepare them again. See [Common errors](./CommonErrors.md#pending-changes)
 
 ## Delete action
 

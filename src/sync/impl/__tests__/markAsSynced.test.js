@@ -11,6 +11,7 @@ import {
   countingElementReads,
 } from './helpers'
 
+import { expectToRejectWithMessage } from '../../../__tests__/utils'
 import { fetchLocalChanges, markLocalChangesAsSynced } from '../index'
 
 describe('markLocalChangesAsSynced', () => {
@@ -139,6 +140,25 @@ describe('markLocalChangesAsSynced', () => {
     expect(destroyDeletedRecordsSpy).toHaveBeenCalledTimes(2)
     expect(destroyDeletedRecordsSpy).toHaveBeenCalledWith('mock_tasks', ['tSynced'])
     expect(destroyDeletedRecordsSpy).toHaveBeenCalledWith('mock_comments', ['cUpdated', 'cCreated'])
+  })
+  it(`doesn't leave records prepared if one of them has pending changes`, async () => {
+    const { database } = makeDatabase()
+    const { pCreated1, tCreated, cCreated } = await makeLocalChanges(database)
+    const localChanges = await fetchLocalChanges(database)
+    cCreated._preparedState = 'update'
+
+    await expectToRejectWithMessage(
+      markLocalChangesAsSynced(database, localChanges),
+      'with pending changes',
+    )
+    ;[pCreated1, tCreated].forEach((record) => {
+      expect(record._preparedState).toBe(null)
+      expect(record.syncStatus).toBe('created')
+    })
+
+    cCreated._preparedState = null
+    await markLocalChangesAsSynced(database, localChanges)
+    expect(pCreated1.syncStatus).toBe('synced')
   })
   it(`doesn't mark as synced records in the rejectedIds object`, async () => {
     const { database, comments } = makeDatabase()

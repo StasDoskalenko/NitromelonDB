@@ -16,6 +16,13 @@ import { type RawRecord, type DirtyRaw, sanitizedRaw, setRawSanitized } from '..
 import { setRawColumnChange } from '../sync/helpers'
 
 import { createTimestampsFor, fetchDescendants } from './helpers'
+import {
+  type PreparedChange,
+  addPreparedChange,
+  pendingChangesHelp,
+  prepareAll,
+  restoreRaw,
+} from './preparedChanges'
 import { checkDecoratedFields } from '../decorators/common'
 
 export type RecordId = string
@@ -77,6 +84,9 @@ export default class Model {
   // How many times this record was prepared to be updated or deleted. Unlike `_preparedState`, this
   // isn't reset by `database.batch()`
   _prepareCount: number = 0
+
+  // Prepared updates and deletes that aren't saved yet. Used to undo them if `database.batch()` fails
+  _preparedChanges: PreparedChange[] | null = null
 
   __changes: BehaviorSubject<Model> | null = null
 
@@ -151,7 +161,7 @@ export default class Model {
   prepareUpdate(recordUpdater: (record: this) => void = noop): this {
     invariant(
       !this._preparedState,
-      `Cannot update a record with pending changes (${this.__debugName})`,
+      `Cannot update a record with pending changes (${this.__debugName}). ${pendingChangesHelp}`,
     )
     this.__ensureNotDisposable(`Model.prepareUpdate()`)
 
@@ -175,15 +185,7 @@ export default class Model {
       // If the updater itself prepared this record (e.g. called `record.markAsDeleted()`), its
       // changes may already be on their way to disk, so undoing them here would be wrong
       if (this._prepareCount === prepareCountBefore) {
-        // Restore the original object in place, since the updater can replace `_raw` and other
-        // code may hold a reference to it
-        Object.keys(raw).forEach((key) => {
-          if (!(key in rawBefore)) {
-            delete raw[key]
-          }
-        })
-        Object.assign(raw, rawBefore)
-        this._raw = raw
+        restoreRaw(this, raw, rawBefore)
       }
       // An outer updater of this record may still be running, if it catches this error
       this._isEditing = wasEditing
@@ -191,6 +193,9 @@ export default class Model {
     }
     this._isEditing = false
     this._preparedState = 'update'
+    // If the updater itself prepared this record, its changes may already be on their way to disk, so
+    // `rawBefore` may no longer be what's saved
+    addPreparedChange(this, raw, this._prepareCount === prepareCountBefore ? rawBefore : null)
     this._prepareCount += 1
 
     // TODO: `process.nextTick` doesn't work on React Native
@@ -237,9 +242,10 @@ export default class Model {
   prepareMarkAsDeleted(): this {
     invariant(
       !this._preparedState,
-      `Cannot mark a record with pending changes as deleted (${this.__debugName})`,
+      `Cannot mark a record with pending changes as deleted (${this.__debugName}). ${pendingChangesHelp}`,
     )
     this.__ensureNotDisposable(`Model.prepareMarkAsDeleted()`)
+    addPreparedChange(this, this._raw, Object.assign({}, this._raw))
     this._raw._status = 'deleted'
     this._preparedState = 'markAsDeleted'
     this._prepareCount += 1
@@ -273,9 +279,10 @@ export default class Model {
   prepareDestroyPermanently(): this {
     invariant(
       !this._preparedState,
-      `Cannot destroy permanently record with pending changes (${this.__debugName})`,
+      `Cannot destroy permanently record with pending changes (${this.__debugName}). ${pendingChangesHelp}`,
     )
     this.__ensureNotDisposable(`Model.prepareDestroyPermanently()`)
+    addPreparedChange(this, this._raw, Object.assign({}, this._raw))
     this._raw._status = 'deleted'
     this._preparedState = 'destroyPermanently'
     this._prepareCount += 1
@@ -295,9 +302,8 @@ export default class Model {
     this.__ensureInWriter(`Model.experimentalMarkAsDeleted()`)
     this.__ensureNotDisposable(`Model.experimentalMarkAsDeleted()`)
     const records = await fetchDescendants(this)
-    records.forEach((model) => model.prepareMarkAsDeleted())
-    records.push(this.prepareMarkAsDeleted())
-    await this.db.batch(records)
+    records.push(this)
+    await this.db.batch(prepareAll(records, (model) => model.prepareMarkAsDeleted()))
   }
 
   /**
@@ -314,9 +320,8 @@ export default class Model {
     this.__ensureInWriter(`Model.experimentalDestroyPermanently()`)
     this.__ensureNotDisposable(`Model.experimentalDestroyPermanently()`)
     const records = await fetchDescendants(this)
-    records.forEach((model) => model.prepareDestroyPermanently())
-    records.push(this.prepareDestroyPermanently())
-    await this.db.batch(records)
+    records.push(this)
+    await this.db.batch(prepareAll(records, (model) => model.prepareDestroyPermanently()))
   }
 
   // *** Observing changes ***

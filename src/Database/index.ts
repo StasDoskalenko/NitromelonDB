@@ -6,6 +6,13 @@ import { noop, fromArrayOrSpread } from '../utils/fp'
 import type { DatabaseAdapter, BatchOperation } from '../adapters/type'
 import DatabaseAdapterCompat from '../adapters/compat'
 import type Model from '../Model'
+import {
+  type PreparedChange,
+  forgetPreparedChange,
+  sendPreparedChange,
+  undoPreparedChange,
+  undoUnsentChange,
+} from '../Model/preparedChanges'
 import type { SerializedQuery } from '../Query'
 import type Collection from '../Collection'
 import type { CollectionChangeSet, ModelClass } from '../Collection'
@@ -458,6 +465,10 @@ export default class Database {
    * Note that falsy values (null, undefined, false) passed to batch are simply ignored
    * so you can use patterns like `.batch(condition && record.prepareUpdate(...))` for convenience.
    *
+   * If this rejects because the changes couldn't be saved, prepared updates and deletes are undone:
+   * the records have their last saved values again. To retry, prepare them again. Prepared creates
+   * are left as they are, and can be passed to `batch()` again.
+   *
    * Note: This method must be called within a Writer {@link Database#write}.
    */
   batch(...records: Array<Model | null | undefined | false>): Promise<void>
@@ -466,7 +477,14 @@ export default class Database {
     return this._workQueue.followPromise(this._performBatch(args))
   }
 
-  async _performBatch(args: unknown[]): Promise<void> {
+  // Adds updates and deletes to `preparedChanges` as it goes, so that they can be undone if it throws
+  _collectBatch(
+    args: unknown[],
+    preparedChanges: PreparedChange[],
+  ): {
+    batchOperations: BatchOperation[]
+    changeNotifications: { [tableName: TableName]: CollectionChangeSet<Model> }
+  } {
     const actualRecords = fromArrayOrSpread<Model | null | undefined | false>(
       args,
       'Database.batch',
@@ -512,10 +530,11 @@ export default class Database {
       }
 
       if (preparedState !== 'create') {
-        // We're (unsafely) assuming that batch will succeed and removing the "pending" state so that
-        // subsequent changes to the record don't trip up the invariant
-        // TODO: What if this fails?
+        // We're assuming that batch will succeed and removing the "pending" state so that subsequent
+        // changes to the record don't trip up the invariant. If it fails, `preparedChanges` are undone
         record._preparedState = null
+        const change = sendPreparedChange(record)
+        change && preparedChanges.push(change)
       }
 
       if (!changeNotifications[table]) {
@@ -524,7 +543,30 @@ export default class Database {
       changeNotifications[table].push({ record, type: changeType })
     })
 
-    await this.adapter.batch(batchOperations)
+    return { batchOperations, changeNotifications }
+  }
+
+  async _performBatch(args: unknown[]): Promise<void> {
+    const preparedChanges: PreparedChange[] = []
+    let collected
+    try {
+      collected = this._collectBatch(args, preparedChanges)
+    } catch (error) {
+      preparedChanges.forEach(undoPreparedChange)
+      // Records that weren't reached, and any passed with bad arguments
+      ;(args.flat() as Array<Model | null | undefined | false>).forEach(undoUnsentChange)
+      throw error
+    }
+    const { batchOperations, changeNotifications } = collected
+
+    try {
+      await this.adapter.batch(batchOperations)
+    } catch (error) {
+      preparedChanges.forEach(undoPreparedChange)
+      throw error
+    }
+    // The changes are saved, so they must not be undone if anything below throws
+    preparedChanges.forEach(forgetPreparedChange)
 
     // Debug info
     if (this.experimentalIsVerbose) {
@@ -621,6 +663,7 @@ export default class Database {
           : cachedRecord.prepareMarkAsDeleted()
         // See _performBatch above for why this is reset eagerly
         cachedRecord._preparedState = null
+        cachedRecord._preparedChanges = null
         changeSet.push({ record: cachedRecord, type: 'destroyed' })
       }
     })
