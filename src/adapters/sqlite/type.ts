@@ -156,6 +156,7 @@ export type SqliteDispatcherMethod =
   | 'unsafeResetDatabase'
   | 'getLocal'
   | 'unsafeExecuteMultiple'
+  | 'vacuum'
   // Native only (encryption)
   | 'isEncrypted'
   | 'changeEncryptionKey'

@@ -1,5 +1,6 @@
 #include "Database.h"
 #include "SqliteEncryption.h"
+#include "SqliteVacuum.h"
 
 #include <cassert>
 
@@ -74,7 +75,10 @@ Database::~Database() {
 }
 
 void Database::releaseMemory() {
-    const std::lock_guard<std::mutex> lock(mutex_);
+    const std::unique_lock<std::mutex> lock(mutex_, std::try_to_lock);
+    if (!lock.owns_lock()) {
+        return;
+    }
     // A failed re-key can leave the connection closed (null handle) without destroy()
     if (isDestroyed_ || !db_ || !db_->sqlite) {
         return;
@@ -139,6 +143,15 @@ void Database::changeEncryptionKey(const std::string &newPassphrase) {
 
 double Database::encryptionProgress() const {
     return rekeyProgress_.fraction();
+}
+
+void Database::vacuum() {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    sqlite3 *sqlite = openSqlite();
+    // VACUUM needs every statement on the connection finished
+    cachedStatements_.clear();
+    vacuumDatabase(sqlite);
+    consoleLog("Vacuumed the database");
 }
 
 bool Database::isCached(std::string cacheKey) {

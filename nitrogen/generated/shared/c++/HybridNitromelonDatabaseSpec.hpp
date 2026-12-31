@@ -81,6 +81,7 @@ namespace margelo::nitro::watermelondb {
       virtual bool hasPlaintextHeader() = 0;
       virtual std::shared_ptr<Promise<void>> changeEncryptionKey(const std::string& newPassphrase) = 0;
       virtual double encryptionProgress() = 0;
+      virtual std::shared_ptr<Promise<void>> vacuum() = 0;
 
     protected:
       // Hybrid Setup

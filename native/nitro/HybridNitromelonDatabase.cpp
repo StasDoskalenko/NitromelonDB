@@ -504,6 +504,22 @@ double HybridNitromelonDatabase::encryptionProgress() {
   return db_ ? db_->encryptionProgress() : -1;
 }
 
+std::shared_ptr<Promise<void>> HybridNitromelonDatabase::vacuum() {
+  if (!initialized_) {
+    throw std::runtime_error("vacuum() needs a database that's set up");
+  }
+  database();
+  // As in changeEncryptionKey(): the background thread keeps the connection alive
+  std::shared_ptr<::watermelondb::Database> db = db_;
+  return Promise<void>::async([db]() {
+    try {
+      db->vacuum();
+    } catch (const std::exception&) {
+      rethrowWithErrorCode("Failed to vacuum the database");
+    }
+  });
+}
+
 // The first call opens the database (see database()). Its own refusal below keeps its message
 NitromelonInitializeResult HybridNitromelonDatabase::initialize(const std::string& dbName, double expectedVersion) try {
   int databaseVersion = database().getUserVersion();

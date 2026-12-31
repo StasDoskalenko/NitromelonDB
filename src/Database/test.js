@@ -5,6 +5,7 @@ import { logger } from '../utils/common'
 import * as Q from '../QueryDescription'
 import { appSchema } from '../Schema'
 import { schemaMigrations } from '../Schema/migrations'
+import DatabaseAdapterCompat from '../adapters/compat'
 import Database from '.'
 import { databaseSeed } from './seed'
 import { callerNameFromStack } from './WorkQueue'
@@ -278,6 +279,31 @@ describe('Database', () => {
       const { database } = mockDatabase()
       expect(() => database.resetObservablesCache()).toThrow(
         'can only be called from inside of a Writer',
+      )
+    })
+  })
+
+  describe('vacuum()', () => {
+    it('calls the adapter from inside a writer, and keeps records', async () => {
+      const { database, tasks } = mockDatabase()
+      const task = await database.write(() => tasks.create())
+      const vacuum = jest.spyOn(database.adapter.underlyingAdapter, 'vacuum')
+      expect(await database.write(() => database.vacuum())).toBe(undefined)
+      expect(vacuum).toHaveBeenCalledTimes(1)
+      expect(await tasks.find(task.id)).toBe(task)
+    })
+    it('throws outside a writer', async () => {
+      const { database } = mockDatabase()
+      await expect(database.vacuum()).rejects.toThrow(/Database\.vacuum\(\).*inside of a Writer/)
+    })
+    it("rejects with an adapter that doesn't support it", async () => {
+      const { database } = mockDatabase()
+      class CustomAdapter {
+        static adapterType = 'custom'
+      }
+      database.adapter = new DatabaseAdapterCompat(new CustomAdapter())
+      await expect(database.write(() => database.vacuum())).rejects.toThrow(
+        "This database adapter (custom) doesn't support vacuum().",
       )
     })
   })

@@ -77,6 +77,8 @@ public:
     // mutex, not just ours. Called from the native memory-alert path (see
     // HybridNitromelonDatabase::database()) in addition to (not instead of) the
     // JS-side WeakValueCache pruning that alert already triggers.
+    // Does nothing while another call is running: the OS sends the alert on the UI thread, which
+    // must not wait for a vacuum or a re-key to end.
     void releaseMemory();
 
     // Sizes the prepared-statement cache for the current schema (see StatementCache). Called once
@@ -129,6 +131,10 @@ public:
     // How far a changeEncryptionKey() running on another thread has come: 0 to 1, or -1 when none
     // is. Doesn't wait for it (no mutex_), so JS can poll it meanwhile. See encryption::RekeyProgress.
     double encryptionProgress() const;
+    // Shrinks the file to its content and empties the WAL (see vacuumDatabase). Blocks every other call
+    // (mutex_) until it's done, like changeEncryptionKey(). Records are unchanged, so cachedRecords_
+    // stays valid. Throws SqliteError; no data changed then, and the connection still works.
+    void vacuum();
 
     // Both take mutex_: a runtime teardown may close the database from another thread meanwhile
     int getUserVersion();

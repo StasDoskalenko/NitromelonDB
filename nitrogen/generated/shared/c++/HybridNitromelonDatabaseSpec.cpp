@@ -37,6 +37,7 @@ namespace margelo::nitro::watermelondb {
       prototype.registerHybridMethod("hasPlaintextHeader", &HybridNitromelonDatabaseSpec::hasPlaintextHeader);
       prototype.registerHybridMethod("changeEncryptionKey", &HybridNitromelonDatabaseSpec::changeEncryptionKey);
       prototype.registerHybridMethod("encryptionProgress", &HybridNitromelonDatabaseSpec::encryptionProgress);
+      prototype.registerHybridMethod("vacuum", &HybridNitromelonDatabaseSpec::vacuum);
     });
   }
 

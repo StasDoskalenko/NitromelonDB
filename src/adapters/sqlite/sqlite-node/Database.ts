@@ -217,6 +217,36 @@ class Database {
     }
   }
 
+  // As vacuumDatabase() in native/shared/SqliteVacuum.h. The database isn't in WAL mode, unless raw
+  // SQL made it so: the checkpoint does nothing then
+  vacuum(): void {
+    const busyHint = 'No data was lost, call vacuum() again later'
+    try {
+      this.instance.exec('VACUUM')
+    } catch (error) {
+      const { code, message } = error as Error & { code?: string }
+      if (!code?.startsWith('SQLITE_BUSY')) {
+        throw error
+      }
+      throw Object.assign(
+        new Error(
+          `${message} (Another connection is using the database, so it wasn't vacuumed. ${busyHint})`,
+        ),
+        { code },
+      )
+    }
+    // A checkpoint that another connection blocks isn't an error for SQLite
+    const [{ busy }] = this.instance.pragma('wal_checkpoint(TRUNCATE)') as [{ busy: number }]
+    if (busy) {
+      throw Object.assign(
+        new Error(
+          `database is locked (Another connection is using the database, so the vacuum couldn't finish. ${busyHint})`,
+        ),
+        { code: 'SQLITE_BUSY' },
+      )
+    }
+  }
+
   // Must run in a transaction
   dropEverything(): void {
     // Dropping a table also drops its indexes and triggers

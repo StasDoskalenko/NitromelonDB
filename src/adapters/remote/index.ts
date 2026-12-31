@@ -88,6 +88,10 @@ export default class RemoteAdapter implements DatabaseAdapter {
     this.handler('unsafeExecute', [work], callback)
   }
 
+  vacuum(callback: ResultCallback<void>): void {
+    this.handler('vacuum', [], callback)
+  }
+
   getLocal(key: string, callback: ResultCallback<string | null | undefined>): void {
     this.handler('getLocal', [key], callback)
   }

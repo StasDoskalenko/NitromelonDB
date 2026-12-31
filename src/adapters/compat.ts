@@ -130,14 +130,25 @@ export default class DatabaseAdapterCompat {
     if (typeof change !== 'function') {
       return Promise.reject(
         new Error(
-          `This database adapter (${
-            (this.underlyingAdapter.constructor as { adapterType?: string }).adapterType ??
-            'unknown'
-          }) doesn't support encryption. SQLiteAdapter does, on iOS, Android and Windows.`,
+          `This database adapter (${this._adapterType}) doesn't support encryption. SQLiteAdapter does, on iOS, Android and Windows.`,
         ),
       )
     }
     return toPromise((callback) => change.call(this.underlyingAdapter, newPassphrase, callback))
+  }
+
+  vacuum(): Promise<void> {
+    const vacuum = this.underlyingAdapter.vacuum
+    if (typeof vacuum !== 'function') {
+      return Promise.reject(
+        new Error(`This database adapter (${this._adapterType}) doesn't support vacuum().`),
+      )
+    }
+    return toPromise((callback) => vacuum.call(this.underlyingAdapter, callback))
+  }
+
+  get _adapterType(): string {
+    return (this.underlyingAdapter.constructor as { adapterType?: string }).adapterType ?? 'unknown'
   }
 
   // untyped - test-only code

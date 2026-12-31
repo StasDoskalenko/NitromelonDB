@@ -101,7 +101,7 @@ To encrypt the database, see [Encryption](./Encryption/Intro.md): it's an opt-in
 
 ### Error codes
 
-When opening, setting up, migrating, resetting or writing to the database fails because of SQLite, the error (passed to `onSetUpError` and `migrationEvents.onError`, or thrown from a write) has an `error.code`, on iOS, Android, Windows and Node.js:
+When opening, setting up, migrating, resetting, [vacuuming](./Advanced/Performance.md#shrink-the-database-file) or writing to the database fails because of SQLite, the error (passed to `onSetUpError` and `migrationEvents.onError`, or thrown from a write) has an `error.code`, on iOS, Android, Windows and Node.js:
 
 | `error.code`       | SQLite error                      | What it usually means                                             |
 | ------------------ | --------------------------------- | ----------------------------------------------------------------- |

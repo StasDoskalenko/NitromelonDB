@@ -21,12 +21,14 @@ function asTaggedError(error: unknown): TaggedError | null {
 }
 
 // The calls that native rejects with a code (rethrowWithErrorCode in
-// native/nitro/HybridNitromelonDatabase.cpp): opening, setting up, migrating, resetting and writing
+// native/nitro/HybridNitromelonDatabase.cpp): opening, setting up, migrating, resetting, vacuuming
+// and writing
 const SET_UP_CALLS = new Set([
   'initialize',
   'setUpWithSchema',
   'setUpWithMigrations',
   'unsafeResetDatabase',
+  'vacuum',
 ])
 const WRITE_CALLS = new Set(['batch', 'destroyMatching'])
 
@@ -296,6 +298,14 @@ class DatabaseBridge {
     this.withDriver(tag, resolve, reject, 'unsafeResetDatabase', (driver) =>
       driver.unsafeResetDatabase({ version: schemaVersion, sql: schema }),
     )
+  }
+
+  vacuum(
+    tag: number,
+    resolve: (value: unknown) => void,
+    reject: (code: string, message: string, error: Error) => void,
+  ): void {
+    this.withDriver(tag, resolve, reject, 'vacuum', (driver) => driver.database.vacuum())
   }
 
   isEncrypted(
