@@ -177,7 +177,7 @@ test('vacuums the database stored in IndexedDB', async ({ page }) => {
       return { worker, call, value, insert }
     }
 
-    // How many IndexedDB entries the database has, and how many contain `text`
+    // How many IndexedDB entries the database has, how many contain `text`, and the files they are of
     async function stored(text: string) {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open(`nitromelondb-${dbName}`)
@@ -186,18 +186,20 @@ test('vacuums the database stored in IndexedDB', async ({ page }) => {
       })
       let entries = 0
       let matches = 0
+      const files = new Set<string>()
       for (const store of Array.from(db.objectStoreNames)) {
         const rows = await new Promise<any[]>((resolve) => {
           const request = db.transaction(store).objectStore(store).getAll()
           request.onsuccess = () => resolve(request.result)
         })
         entries += rows.length
+        rows.forEach(({ path, name }) => files.add(path ?? name))
         matches += rows.filter(
           ({ data }) => data && new TextDecoder('latin1').decode(data).includes(text),
         ).length
       }
       db.close()
-      return { entries, matches }
+      return { entries, matches, files: Array.from(files) }
     }
 
     const first = await connect()
@@ -218,6 +220,7 @@ test('vacuums the database stored in IndexedDB', async ({ page }) => {
     // The same connection writes past the old end of the file, then a new worker reads it
     await first.insert(3001, 5500, 'grown')
     await first.call('vacuum')
+    const { files } = await stored('secret')
     first.worker.terminate()
     const second = await connect()
     const reopened = {
@@ -250,13 +253,16 @@ test('vacuums the database stored in IndexedDB', async ({ page }) => {
     }
     second.worker.terminate()
     third.worker.terminate()
-    return { before, after, ms, reopened, whileReading, afterReader }
+    return { before, after, ms, files, reopened, whileReading, afterReader }
   })
 
   expect(result.before.matches).toBeGreaterThan(0)
   expect(result.after).toMatchObject({ free: 0, matches: 0 })
   expect(result.after.pages).toBeLessThan(Number(result.before.pages) / 5)
   expect(result.after.entries).toBeLessThan(result.before.entries / 5)
+  // More than SQLite's page cache holds, so a temporary file would have been written out, and the VFS
+  // doesn't delete all of it
+  expect(result.files).toEqual(['/nitromelondb.db'])
   expect(result.reopened).toEqual({ integrity: 'ok', count: 2510, version: 1 })
   // Web Locks queue: the vacuum waits for the reader, instead of failing with a busy error
   expect(result.whileReading).toBe('waiting')

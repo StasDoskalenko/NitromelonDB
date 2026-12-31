@@ -1,7 +1,7 @@
 ---
 title: Performance
 hide_title: true
-description: "Build a fast NitromelonDB app: observing, lists, writes, batching, indexes, setup and sync patterns, and shrinking the database file, and storing whole numbers as integers (opt-in)."
+description: "Build a fast NitromelonDB app: observing, lists, writes, batching, indexes, setup and sync patterns, shrinking the database file, and storing whole numbers as integers (opt-in)."
 ---
 
 # Performance
@@ -64,6 +64,7 @@ It works on iOS, Android, Windows, Node.js and the web, and must be called insid
 - **It fails with `database_busy` if another connection is using the database** (a second adapter, an app extension or widget, a background process). No data is lost, but the file may not have shrunk yet, and deleted data may still be on disk. Call it again later. On the web it waits for the other tab instead.
 - **Any other failure also leaves your data as it was.** See [Error codes](../Setup.md#error-codes).
 - **Encrypted databases** stay encrypted, with the same passphrase. SQLite then keeps the rebuilt copy in memory instead of in a temporary file, so vacuuming needs about as much memory as the size of the database after it (58 MB more for one that ended at 52 MB, on a Mac). Think twice before vacuuming a very large one on a phone. They already [overwrite deleted data](../Encryption/HowItWorks.md), so there it's only about size.
+- **On the web** the rebuilt copy is also kept in memory while it runs.
 - **Raw SQL that relies on `rowid`:** SQLite may give rows new `rowid`s, unless the table has an `INTEGER PRIMARY KEY`, which NitromelonDB's tables don't. If you made something that stores them, such as an FTS5 table with `content=`, rebuild it afterwards.
 
 **Not a secure erase.** After `vacuum()` the deleted data is no longer in the database's files, but flash storage can keep old copies of what was overwritten, and so can backups.

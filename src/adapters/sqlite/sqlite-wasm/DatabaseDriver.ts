@@ -60,8 +60,10 @@ export default class DatabaseDriver {
   }
 
   async configure(): Promise<void> {
+    // temp_store: IDBBatchAtomicVFS keeps temporary files in IndexedDB and doesn't delete all of their
+    // content when it closes them. After a VACUUM, that's a copy of the whole database
     await this.executeStatements(
-      'PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000;',
+      'PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000; PRAGMA temp_store=MEMORY;',
     )
   }
 
