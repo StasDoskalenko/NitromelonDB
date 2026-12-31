@@ -99,7 +99,7 @@ await database.write(async () => {
 
 Records from `prepareCreate()` stay prepared, so you can pass the same ones to `batch()` again.
 
-In older versions (0.33.0-beta.3 and earlier), records could stay stuck with this error after a failed `batch()` until the app was restarted, or keep values in memory that were never saved.
+In older versions (0.33.0-beta.4 and earlier), records could stay stuck with this error after a failed `batch()` until the app was restarted, or keep values in memory that were never saved.
 
 **LokiJS:** batches aren't transactional there. If one fails halfway, the records in memory are restored, but the part that was already applied stays in the database. Reload the app after such an error.
 
