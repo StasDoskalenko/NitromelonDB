@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 Contributors: Please add your changes to CHANGELOG-Unreleased.md
 
+## 0.33.0-beta.3 - 2026-12-23
+
+### Fixes
+
+- [iOS/Android/Windows] Native record ids (`Nitromelon.getRandomIds()`) now come from the operating system's secure random source (`arc4random_buf` on iOS and Android, `BCryptGenRandom` on Windows). Before, each JS thread seeded a Mersenne Twister with a single 32-bit value, so only about 4 billion id sequences were possible, and two app launches (on any devices) that drew the same seed created the same ids in the same order. Across about 77,000 launches a repeat is more likely than not; across 365,000, about 15 are expected. Since a sync backend is told to update a record whose created id already exists, a repeat could make one device's new record overwrite another's. The id format is unchanged (16 characters from `[0-9a-zA-Z]`), with no modulo bias, and generating a batch is faster. The pre-Nitro iOS and Android code (before 0.30) used the OS source too (#315, thanks [@nova28](https://github.com/nova28))
+
+### Internal
+
+- Native unit tests (`yarn test:native-unit`) cover the record id generator: format, no repeats in a million ids, an even spread of characters, and that a failing random source throws (#315, thanks [@nova28](https://github.com/nova28))
+
 ## 0.33.0-beta.2 - 2026-12-20
 
 ### Fixes
@@ -36,8 +46,8 @@ Contributors: Please add your changes to CHANGELOG-Unreleased.md
 
 ### Fixes
 
-- [SQLite] Native (Nitro): a native method missing from the installed app (the JS bundle is newer than the native build, e.g. after an over-the-air JS update) now fails with "the native build has no method X ... Rebuild and reinstall the native app" and `error.code = 'native_method_missing'`. It used to say "database failed to open", which an app could answer by resetting a perfectly good database (follow-up to #287)
-- [SQLite] A bad `encryption.passphrase` (not a string, e.g. a number or object returned by a passphrase function) is reported by type only. The error message no longer contains the value
+- [SQLite] Native (Nitro): a native method missing from the installed app (the JS bundle is newer than the native build, e.g. after an over-the-air JS update) now fails with "the native build has no method X ... Rebuild and reinstall the native app" and `error.code = 'native_method_missing'`. It used to say "database failed to open", which an app could answer by resetting a perfectly good database (follow-up to #287) (#295, thanks [@nova28](https://github.com/nova28))
+- [SQLite] A bad `encryption.passphrase` (not a string, e.g. a number or object returned by a passphrase function) is reported by type only. The error message no longer contains the value (#295, thanks [@nova28](https://github.com/nova28))
 
 ### Changes
 
@@ -45,7 +55,7 @@ Contributors: Please add your changes to CHANGELOG-Unreleased.md
 
 ### Internal
 
-- CI: the `ci-check` job compiles `native/shared` and `native/nitro` as C++20 with `-Wall -Wextra -Werror` under both `g++` and `clang++` (`yarn check:native-syntax`), so GCC-only warnings such as the C++20 deprecation of `std::atomic_load(&shared_ptr)` (#290) fail in minutes on ubuntu instead of in the Windows job. It surfaced and fixed three warnings (a `-Wsign-compare` in `Database-sqlite.cpp`, a `-Wreorder` in the `Database` constructor, an unused `rt` in `runBlock`). `scripts/test-native-unit` now builds as C++20 too
+- CI: the `ci-check` job compiles `native/shared` and `native/nitro` as C++20 with `-Wall -Wextra -Werror` under both `g++` and `clang++` (`yarn check:native-syntax`), so GCC-only warnings such as the C++20 deprecation of `std::atomic_load(&shared_ptr)` (#290) fail in minutes on ubuntu instead of in the Windows job. It surfaced and fixed three warnings (a `-Wsign-compare` in `Database-sqlite.cpp`, a `-Wreorder` in the `Database` constructor, an unused `rt` in `runBlock`). `scripts/test-native-unit` now builds as C++20 too (#296, thanks [@nova28](https://github.com/nova28))
 
 ## 0.33.0-beta.0 - 2026-12-06
 

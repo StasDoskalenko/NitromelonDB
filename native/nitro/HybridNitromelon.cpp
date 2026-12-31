@@ -1,9 +1,9 @@
 #include "HybridNitromelon.hpp"
 #include "DatabasePlatform.h"
+#include "RandomIds.h"
 #include "Sqlite.h"
 #include "SqliteEncryption.h"
 
-#include <random>
 #include <string>
 
 namespace margelo::nitro::watermelondb {
@@ -22,25 +22,7 @@ std::string HybridNitromelon::getDatabaseEncryptionState(const std::string& dbNa
 }
 
 std::string HybridNitromelon::getRandomIds() {
-  static constexpr char alphabet[] = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  static constexpr size_t batchSize = 64;
-  static constexpr size_t idLength = 16;
-
-  static thread_local std::mt19937 rng{std::random_device{}()};
-  static thread_local std::uniform_int_distribution<int> dist(0, 61);
-
-  std::string result;
-  result.resize(batchSize * (idLength + 1) - 1);
-  size_t offset = 0;
-  for (size_t i = 0; i < batchSize; i++) {
-    for (size_t j = 0; j < idLength; j++) {
-      result[offset++] = alphabet[dist(rng)];
-    }
-    if (i != batchSize - 1) {
-      result[offset++] = ',';
-    }
-  }
-  return result;
+  return ::watermelondb::randomids::generate();
 }
 
 } // namespace margelo::nitro::watermelondb

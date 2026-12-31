@@ -45,12 +45,15 @@ SqliteDb::SqliteDb(std::string path, const std::string &passphrase, bool allowUn
     if (openResult != SQLITE_OK) {
         if (sqlite) {
             auto error = std::string(sqlite3_errmsg(sqlite));
+            int code = sqlite3_extended_errcode(sqlite);
             sqlite3_close(sqlite);
             sqlite = nullptr;
-            throw std::runtime_error("Error while trying to open database - " + error);
+            throw SqliteError("Error while trying to open database - " + error + " - sqlite error " + std::to_string(code),
+                              code);
         } else {
             // whoa, sqlite couldn't allocate memory
-            throw std::runtime_error("Error while trying to open database, sqlite is null - " + std::to_string(openResult));
+            throw SqliteError("Error while trying to open database, sqlite is null - " + std::to_string(openResult),
+                              openResult);
         }
     }
     assert(sqlite != nullptr);

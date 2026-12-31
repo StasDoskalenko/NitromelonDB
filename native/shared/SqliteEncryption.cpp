@@ -1,4 +1,5 @@
 #include "SqliteEncryption.h"
+#include "SqliteError.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -708,7 +709,10 @@ bool openWithKey(sqlite3 *db, FileState state, const std::string &passphrase, bo
                   "NitromelonDB didn't change the file.");
     }
     if (result != SQLITE_OK) {
-        throw std::runtime_error("Couldn't read the encrypted database: " + errorMessage(db));
+        int code = sqlite3_extended_errcode(db);
+        throw SqliteError("Couldn't read the encrypted database: " + errorMessage(db) + " - sqlite error " +
+                              std::to_string(code),
+                          code);
     }
     exec(db, kKeyedConnectionSql);
     return true;

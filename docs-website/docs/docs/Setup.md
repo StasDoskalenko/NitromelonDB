@@ -104,6 +104,20 @@ const database = new Database({
 
 To encrypt the database, see [Encryption](./Encryption/Intro.md): it's an opt-in build (one line in your app's `package.json`), then the `encryption` option above. On Node.js and Electron, install `better-sqlite3-multiple-ciphers` instead (see [Encryption](./Encryption/Setup.md#nodejs-and-electron)).
 
+### Error codes
+
+When opening, setting up, migrating, resetting or writing to the database fails because of SQLite, the error (passed to `onSetUpError` and `migrationEvents.onError`, or thrown from a write) has an `error.code`, on iOS, Android, Windows and Node.js:
+
+| `error.code`       | SQLite error                      | What it usually means                                             |
+| ------------------ | --------------------------------- | ----------------------------------------------------------------- |
+| `database_full`    | `SQLITE_FULL`                     | The disk is full. Free space, then try again                      |
+| `database_busy`    | `SQLITE_BUSY`                     | Another connection holds a lock. Try again later                  |
+| `database_io`      | `SQLITE_IOERR`                    | The OS couldn't read or write the file                            |
+| `database_corrupt` | `SQLITE_CORRUPT`, `SQLITE_NOTADB` | The file is damaged. `database.unsafeResetDatabase()` starts over |
+| `database_error`   | any other                         | Anything else, for example SQL a migration can't run              |
+
+SQLite's own code (`SQLITE_FULL`, `SQLITE_IOERR_WRITE`, ...) is on `error.sqliteCode`, and the message keeps SQLite's message. A write that breaks a constraint is not a fault of the database, so it has no `error.code`, only `error.sqliteCode` (`SQLITE_CONSTRAINT_PRIMARYKEY` for an id that already exists, `SQLITE_CONSTRAINT_UNIQUE`, ...); in a set-up or migration, a constraint failure is `database_error`. An error NitromelonDB raises itself while opening or writing (a malformed sync payload, a database with tables but no schema version) also keeps only its message. Encryption errors keep their own codes (see [Encryption: Troubleshooting](./Encryption/Troubleshooting.md)). Reads (queries, `find`, `count`) don't get an `error.code` from this table yet: on iOS, Android and Windows they only have `error.sqliteCode`, and on Node.js SQLite's code is on `error.code` instead. The web adapter has neither.
+
 ## Database initialization
 
 `new Database(...)` returns immediately -- schema setup/migrations (and `seed`, if configured)

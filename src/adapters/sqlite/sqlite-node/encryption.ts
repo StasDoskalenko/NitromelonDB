@@ -134,6 +134,13 @@ function readStart(path: string, length: number): Uint8Array {
     const buffer = new Uint8Array(length)
     const read = fs.readSync(fd, buffer, 0, length, 0)
     return buffer.subarray(0, read)
+  } catch (error) {
+    // A folder can be opened but not read. As natively, it reads as empty, and SQLite then refuses to
+    // open it (SQLITE_CANTOPEN)
+    if (errorCode(error) === 'EISDIR') {
+      return new Uint8Array(0)
+    }
+    throw error
   } finally {
     fs.closeSync(fd)
   }
@@ -355,7 +362,11 @@ export class NodeEncryption {
             : "The passphrase is wrong, or the file isn't a database encrypted by NitromelonDB or SQLCipher 4. NitromelonDB didn't change the file.",
         )
       }
-      throw new Error(`Couldn't read the encrypted database: ${errorMessage(error)}`)
+      // Keeps SQLite's code (SQLITE_BUSY, ...), which DatabaseBridge turns into error.code
+      throw Object.assign(
+        new Error(`Couldn't read the encrypted database: ${errorMessage(error)}`),
+        { code: errorCode(error) },
+      )
     }
     db.exec(KEYED_SQL)
     return true
